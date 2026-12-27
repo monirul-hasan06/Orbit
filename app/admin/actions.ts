@@ -14,7 +14,11 @@ export async function createApp(f: FormData) {
   if (!name || !/^[a-z0-9-]+$/.test(slug) || !str(f, "package")) back("Name, package and a slug (a-z, 0-9, -) are required.");
   if (link && !link.startsWith("https://")) back("The Play link must start with https://");
   const { data, error } = await db.from("apps").insert({ name, slug, package_name: str(f, "package"), play_link: link, reward_bdt: Math.max(0, Number(str(f, "reward")) || 0), invite_code: str(f, "invite") || null }).select("id").single();
-  if (error) back("Could not add the app. Is the slug already used?");
+  if (error) {
+    console.error("Admin app creation failed", { code: error.code, message: error.message });
+    if (error.code === "23505") back("That app slug is already in use. Choose a different slug.");
+    back("Could not add the app. Check the database migration and try again.");
+  }
   await log(data!.id, "create_app", slug);
   back("App added.");
 }

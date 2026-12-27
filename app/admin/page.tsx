@@ -28,7 +28,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <main className="wrap">
-      <h1 className="text-2xl font-bold">{L("Admin")}</h1>
+      <header className="panel flex flex-wrap items-center justify-between gap-4">
+        <div><p className="eyebrow">Orbit</p><h1 className="text-2xl font-bold">{L("Admin")}</h1></div>
+        <form action="/auth/signout" method="post"><button className="btn" type="submit">{L("Log out")}</button></form>
+      </header>
       <Onboarding role="admin" />
       <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
       <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
@@ -37,11 +40,17 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <form className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder={L("Search name, Gmail or number")} className="rounded border bg-transparent px-2 py-1" />
         <select name="status" defaultValue={status} className="rounded border bg-transparent">{["", "pending", "waitlisted", "approved", "completed", "declined", "banned", "withdrawn", "removed"].map((s) => <option key={s} value={s}>{L(s || "all")}</option>)}</select>
         <button className="rounded border px-3">{L("Filter")}</button></form>
-      {isSuper && <details><summary className="font-semibold">{L("Add an app")}</summary>
-        <form action={createApp} className="max-w-md space-y-2 pt-2">
-          {["name", "slug", "package", "link", "reward", "invite"].map((n) => <input key={n} name={n} placeholder={n === "link" ? L("Play opt-in link") : n === "package" ? L("Package name") : n === "reward" ? L("Reward BDT") : n === "invite" ? L("Invite code (optional)") : L(n === "name" ? "Name" : "Slug")} className="input" />)}
-          <button className="btn">{L("Add an app")}</button>
-        </form></details>}
+      {isSuper ? <details className="panel"><summary className="font-semibold">{L("Add an app")}</summary>
+        <form action={createApp} className="grid max-w-2xl gap-3 pt-4 sm:grid-cols-2">
+          <label className="field-label">{L("Name")}<input name="name" required maxLength={300} className="input" placeholder={L("Name")} /></label>
+          <label className="field-label">{L("Slug")}<input name="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" title={L("Use lowercase letters, numbers, and hyphens.")} className="input" placeholder="learn-c" /></label>
+          <label className="field-label">{L("Package name")}<input name="package" required maxLength={300} pattern="[A-Za-z0-9._]+" title={L("Enter the Android package name.")} className="input" placeholder="com.example.learnc" /></label>
+          <label className="field-label">{L("Play opt-in link")}<input name="link" type="url" pattern="https://.*" className="input" placeholder="https://play.google.com/..." /></label>
+          <label className="field-label">{L("Reward BDT")}<input name="reward" type="number" min="0" defaultValue="0" className="input" /></label>
+          <label className="field-label">{L("Invite code (optional)")}<input name="invite" maxLength={300} className="input" /></label>
+          <p className="text-sm text-slate-600 dark:text-slate-300 sm:col-span-2">{L("Required days and tester limits can be adjusted after creating the app.")}</p>
+          <button className="btn sm:col-span-2">{L("Add an app")}</button>
+        </form></details> : <p className="notice">{L("Only the primary admin can add apps. Co-admins can manage existing apps when granted permission.")}</p>}
       {apps.map((a) => {
         const testers = a.testers.filter((t: any) => !t.trashed_at);
         const active = testers.filter((t: any) => ["approved", "completed"].includes(t.status));
