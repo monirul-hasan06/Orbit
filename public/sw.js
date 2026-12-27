@@ -1,4 +1,4 @@
-const CACHE_NAME = "orbit-static-v2";
+const CACHE_NAME = "orbit-static-v3";
 const OFFLINE_URL = "/offline.html";
 const STATIC_PATHS = ["/orbit-logo.png", "/favicon-48.png", "/icon-192.png", "/icon-512.png", "/icon-512-maskable.png", "/apple-touch-icon.png"];
 
