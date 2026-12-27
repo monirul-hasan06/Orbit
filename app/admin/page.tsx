@@ -27,7 +27,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   );
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-5">
+    <main className="wrap">
       <h1 className="text-2xl font-bold">{L("Admin")}</h1>
       <Onboarding role="admin" />
       <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
@@ -51,7 +51,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         const longest = optedTesters.reduce((n: number, t: any) => Math.max(n, dayNumber(t.opted_in_at)), 0);
         const readiness = Math.min(1, continuous / 12, longest / a.required_days);
         return (
-          <section key={a.id} className="space-y-3 border-t pt-4">
+          <section key={a.id} className="panel space-y-3">
             <h2 className="text-xl font-bold">{a.name}: {active.length} {L("approved testers")}</h2>
             {active.length <= 14 && <p className="font-semibold text-red-600">{L("14 or fewer approved testers. Google needs 12 opted in; check the count in Play Console.")}</p>}
             <section aria-label={L("Play readiness estimate")} className="space-y-1"><p>{L("Play readiness estimate")}: {Math.round(readiness * 100)}% · {opted} {L("confirmations")} · {continuous}/12 {L("recorded for at least")} {a.required_days} {L("days")} · {L("longest recorded opt-in")} {longest} {L("days")}.</p><progress className="w-full" max="100" value={Math.round(readiness * 100)} /><p className="text-sm">{L("This is an Orbit estimate based on tester confirmations. Orbit cannot verify live Play Console opt-in status, and this does not guarantee production access.")}</p></section>

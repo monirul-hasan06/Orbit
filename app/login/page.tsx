@@ -36,15 +36,19 @@ export default function Login() {
   }
 
   return (
-    <main className="wrap">
+    <main className="wrap max-w-md pt-16">
+      <section className="panel space-y-3">
+      <p className="eyebrow">Orbit</p>
       <h1 className="text-2xl font-bold">{L("Log in")}</h1>
-      <input className="input" type="email" placeholder={L("Email")} value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input className="input" type="password" placeholder={L("Password")} value={password} onChange={(e) => setPassword(e.target.value)} />
+      <p className="text-sm text-slate-600 dark:text-slate-300">{L("Sign in to manage your tests or continue your tester application.")}</p>
+      <label className="field-label">{L("Email")}<input className="input" type="email" placeholder={L("Email")} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="field-label">{L("Password")}<input className="input" type="password" placeholder={L("Password")} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <button className="btn" disabled={busy} onClick={() => run("in")}>{L("Log in")}</button>
       <button className="btn" disabled={busy} onClick={() => run("up")}>{L("Create account")}</button>
       <button className="btn" disabled={busy} onClick={() => run("google")}>{L("Continue with Google")}</button>
       <button className="underline text-sm" disabled={busy} onClick={() => run("reset")}>{L("Forgot password")}</button>
       <p role="status">{msg}</p>
+      </section>
     </main>
   );
 }

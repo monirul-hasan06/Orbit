@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isPrimaryAdminEmail } from "@/lib/admin-identity";
 
 export async function serverClient() {
   const store = await cookies();
@@ -31,9 +32,8 @@ export async function requireAdmin() {
   const user = await requireUser();
   const email = user.email?.toLowerCase();
   if (!email || !user.email_confirmed_at) redirect("/dashboard");
-  const supers = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase());
-  if (supers.includes(email)) return { user, isSuper: true };
-  const { data } = await adminClient().from("admin_users").select("is_super_admin").eq("email", email).eq("is_active", true).maybeSingle();
+  if (isPrimaryAdminEmail(email)) return { user, isSuper: true };
+  const { data } = await adminClient().from("admin_users").select("email").eq("email", email).eq("is_active", true).maybeSingle();
   if (!data) redirect("/dashboard");
-  return { user, isSuper: data.is_super_admin as boolean };
+  return { user, isSuper: false };
 }

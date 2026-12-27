@@ -1,5 +1,6 @@
 import "server-only";
 import { adminClient } from "@/lib/server";
+import { isPrimaryAdminEmail } from "@/lib/admin-identity";
 
 export async function removeFiles(prefix: string) {
   const store = adminClient().storage.from("screenshots");
@@ -21,8 +22,7 @@ export async function deleteTester(t: { id: string; app_id: string; user_id?: st
     if (count === 1) {
       const { data } = await db.auth.admin.getUserById(t.user_id);
       const userEmail = data.user?.email?.toLowerCase();
-      const admins = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((e) => e.trim());
-      if (userEmail && !admins.includes(userEmail)) {
+      if (userEmail && !isPrimaryAdminEmail(userEmail)) {
         const { data: admin, error: adminError } = await db.from("admin_users").select("email").eq("email", userEmail).maybeSingle();
         if (adminError) throw adminError;
         if (!admin) {

@@ -7,11 +7,21 @@ Orbit manages paid Google Play closed tests across multiple apps. Testers apply,
 1. Create a Supabase project. For a new database, run `supabase/schema.sql` once in the SQL Editor.
 2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run `supabase/whole_site.sql` once.
 3. Keep Supabase email confirmation on. Set the local site URL to `http://localhost:3000` and add `http://localhost:3000/**` to redirect URLs.
-4. Create and confirm the first admin Auth user. Put its email in `ADMIN_EMAILS`.
+4. Create and confirm the primary admin Auth user. Set only `ADMIN_EMAIL=dev.get.in.touch@gmail.com`. This is the sole unrestricted admin identity; add scoped co-admins later from `/admin/team`.
 5. Copy `.env.example` to `.env.local` and set the values. Never publish the service role key.
 6. Run `npm install`, then `npm run dev`.
 
 Google login is optional. Enable Google under Supabase Authentication > Sign In / Providers and set the OAuth redirect URL to `https://<project-ref>.supabase.co/auth/v1/callback`.
+
+## Deploy to Vercel
+
+1. Push this repository to a private GitHub repository and import it in Vercel as a Next.js project.
+2. Add the variables from `.env.example` to Vercel Project Settings > Environment Variables. Set `ADMIN_EMAIL` to `dev.get.in.touch@gmail.com`; do not add co-admin addresses there. Add `CRON_SECRET` as a strong random value. Keep the Supabase secret key server-only and never prefix it with `NEXT_PUBLIC_`.
+3. Deploy to production. Add the resulting `https://your-domain` and `https://*.vercel.app` URLs to Supabase Authentication > URL Configuration, and set the production site URL. Add `https://your-domain/auth/callback` to the redirect URLs; for Google OAuth, also configure the Supabase callback URL with Google.
+4. `vercel.json` schedules cleanup once per day at 02:00 UTC (08:00 Dhaka). Hobby Cron Jobs run at most daily. If the project is on a plan supporting hourly Cron Jobs, change the schedule to `0 * * * *` for the hourly cleanup described above. Confirm the first run in Vercel Logs.
+5. Add the production environment variables to Preview only when preview deployments should connect to real services. Prefer a separate Supabase project for previews.
+
+Vercel Cron Jobs use the `CRON_SECRET` value as a bearer token for `/api/cron`. See [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs) for current plan limits.
 
 ## Scheduled cleanup
 

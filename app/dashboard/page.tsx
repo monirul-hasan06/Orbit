@@ -47,7 +47,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         const rejected = t.checkins.filter((c: any) => c.status === "rejected");
         const todo = [...rejected.map((c: any) => c.day_number), ...(today >= 1 && today <= total && !byDay.has(today) ? [today] : [])];
         return (
-          <section key={t.id} className="space-y-3 border-t border-slate-300 pt-4">
+          <section key={t.id} className="panel space-y-3">
             <h2 className="text-xl font-bold">{t.apps.name}</h2>
             <p>{L("Status")}: {t.status}. {L("Payment")}: {t.payment_status}{t.trx_id ? `, transaction ${t.trx_id}` : ""}.</p>
             {t.payment_status === "unpaid" && <form action={updatePaymentDetails} className="flex flex-wrap items-end gap-2"><input type="hidden" name="tester_id" value={t.id} /><label>Payout number<input name="number" defaultValue={t.payment_number} inputMode="numeric" className="input" /></label><label>Method<select name="method" defaultValue={t.payment_method} className="input"><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></label><button className="underline">Update payout details</button></form>}
@@ -91,7 +91,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       })}
 
       {open.map((a) => (
-        <details key={a.id} className="border-t border-slate-300 pt-4">
+        <details key={a.id} className="panel">
           <summary className="font-bold">Apply to test {a.name} (৳{a.reward_bdt})</summary>
           <form action={apply} className="space-y-2 pt-3">
             <input type="hidden" name="app_id" value={a.id} />

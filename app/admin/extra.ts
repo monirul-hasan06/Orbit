@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { access } from "@/lib/guard";
+import { isPrimaryAdminEmail } from "@/lib/admin-identity";
 
 export async function ban(f: FormData) {
   const { db, can, log } = await access();
@@ -109,9 +110,9 @@ export async function sendTemplate(f: FormData) {
 export async function saveAdmin(f: FormData) {
   const { db, isSuper } = await access();
   const email = String(f.get("email") ?? "").trim().toLowerCase();
-  if (!isSuper || !email.includes("@")) redirect("/admin");
+  if (!isSuper || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || isPrimaryAdminEmail(email)) redirect("/admin");
   const apps = f.getAll("apps").map(String);
-  const { error } = await db.from("admin_users").upsert({ email, app_ids: apps.length ? apps : null, permissions: Object.fromEntries(f.getAll("perm").map((p) => [String(p), true])), is_active: !!f.get("active") });
+  const { error } = await db.from("admin_users").upsert({ email, app_ids: apps, permissions: Object.fromEntries(f.getAll("perm").map((p) => [String(p), true])), is_active: !!f.get("active"), is_super_admin: false });
   redirect("/admin/team?msg=" + (error ? "Could%20not%20save." : "Saved."));
 }
 

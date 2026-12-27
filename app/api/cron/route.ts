@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/server";
 import { deleteTester } from "@/lib/cleanup";
 import { email } from "@/lib/notify";
 import { dayNumber, dhakaDate } from "@/lib/time";
+import { isPrimaryAdminEmail } from "@/lib/admin-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,7 @@ export async function GET(req: Request) {
       if (count) continue;
       const { data: authUser } = await db.auth.admin.getUserById(row.user_id);
       const userEmail = authUser.user?.email?.toLowerCase();
-      const supers = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((e) => e.trim());
-      if (userEmail && !supers.includes(userEmail)) {
+      if (userEmail && !isPrimaryAdminEmail(userEmail)) {
         const { data: admin, error: adminError } = await db.from("admin_users").select("email").eq("email", userEmail).maybeSingle();
         if (adminError) throw adminError;
         if (!admin) {
