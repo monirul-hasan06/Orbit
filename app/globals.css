@@ -21,5 +21,6 @@ body {
 }
 a { @apply decoration-teal-700/50 underline-offset-4 hover:decoration-teal-700; }
 button, summary { -webkit-tap-highlight-color: transparent; }
+button { @apply my-1; }
 summary { @apply cursor-pointer; }
 :focus-visible { @apply outline-none ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-slate-950; }
