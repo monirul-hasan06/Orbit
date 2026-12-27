@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isPrimaryAdminEmail } from "@/lib/admin-identity";
@@ -23,9 +24,16 @@ export const adminClient = () =>
   });
 
 export async function requireUser() {
-  const { data } = await (await serverClient()).auth.getUser();
-  if (!data.user) redirect("/login");
-  return data.user;
+  let user: User | null = null;
+  try {
+    const { data, error } = await (await serverClient()).auth.getUser();
+    if (!error) user = data.user;
+  } catch {
+    // Expired or malformed browser sessions should go back through login,
+    // instead of turning protected pages into a server error.
+  }
+  if (!user) redirect("/login");
+  return user;
 }
 
 export async function requireAdmin() {
