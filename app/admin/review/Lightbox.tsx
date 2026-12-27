@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { review } from "../actions";
+import { tr } from "@/lib/lang";
 
 type Item = { id: string; url: string; title: string; note: string; duplicate: boolean };
 
@@ -11,6 +12,9 @@ export default function Lightbox({ items }: { items: Item[] }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState("en");
+  useEffect(() => { if (document.cookie.includes("lang=bn")) setLang("bn"); }, []);
+  const L = tr(lang);
   const item = list[i];
   const next = useCallback(() => { setI((n) => n + 1); setReason(""); setError(""); }, []);
   const decide = useCallback(async (status: "verified" | "rejected") => {
@@ -34,16 +38,16 @@ export default function Lightbox({ items }: { items: Item[] }) {
 
   return (
     <main className="wrap">
-      <Link href="/admin" className="underline">Back to admin</Link>
-      {!item ? <p>No more screenshots in this batch. Reload to check for more.</p> : <>
+      <Link href="/admin" className="underline">{L("Back to admin")}</Link>
+      {!item ? <p>{L("No more screenshots in this batch. Reload to check for more.")}</p> : <>
         <h1 className="font-bold">{item.title} ({i + 1}/{list.length})</h1>
-        {item.duplicate && <p className="font-semibold text-red-600">This exact image was submitted before.</p>}
+        {item.duplicate && <p className="font-semibold text-red-600">{L("This exact image was submitted before.")}</p>}
         <img src={item.url} alt={item.title} className="mx-auto max-h-[60vh]" />
         <p>{item.note}</p>
-        <input className="input" placeholder="Reason if rejecting" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button className="btn" disabled={busy} onClick={() => decide("verified")}>Approve (A)</button>
-        <button className="btn" disabled={busy} onClick={() => decide("rejected")}>Reject (R)</button>
-        <button className="underline" onClick={next}>Skip (right arrow)</button>
+        <input className="input" placeholder={L("Reason if rejecting")} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button className="btn" disabled={busy} onClick={() => decide("verified")}>{L("Approve (A)")}</button>
+        <button className="btn" disabled={busy} onClick={() => decide("rejected")}>{L("Reject (R)")}</button>
+        <button className="underline" onClick={next}>{L("Skip (right arrow)")}</button>
         <p role="status">{error}</p>
       </>}
     </main>

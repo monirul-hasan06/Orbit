@@ -1,12 +1,12 @@
 import { adminClient, requireUser } from "@/lib/server";
 import { dayNumber, dhakaDate } from "@/lib/time";
-import { apply, sendFeedback } from "./actions";
+import { apply, sendFeedback, updatePaymentDetails, savePreferences, updatePublicPaidConsent } from "./actions";
 import { optIn } from "../admin/extra";
 import { dispute, withdraw } from "../batch";
 import { cookies, headers } from "next/headers";
 import { tr } from "@/lib/lang";
-import LangToggle from "../LangToggle";
 import Upload from "./Upload";
+import Onboarding from "../Onboarding";
 
 const color: Record<string, string> = { verified: "bg-green-600 text-white", excused: "bg-green-600 text-white", pending: "bg-yellow-400 text-black", rejected: "bg-red-600 text-white", missed: "bg-red-600 text-white", upcoming: "bg-slate-300 text-black dark:bg-slate-700 dark:text-white" };
 
@@ -19,6 +19,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const source = ref ? `ref:${ref}` : src ?? (await cookies()).get("source")?.value ?? "";
   const db = adminClient();
   const { data: mine } = await db.from("testers").select("*,apps(*),checkins(*)").eq("user_id", user.id).is("trashed_at", null);
+  const { data: preferences } = await db.from("tester_preferences").select("quiet_hours_enabled,quiet_start,quiet_end").eq("user_id", user.id).maybeSingle();
   const { data: apps } = await db.from("apps").select("id,name,reward_bdt,required_days,rules,invite_code,miss_limit,grace_days,retention_days").eq("is_active", true);
   const open = (apps ?? []).filter((a) => !mine?.some((t) => t.app_id === a.id));
   const ids = (mine ?? []).filter((t) => t.status === "approved").map((t) => t.app_id);
@@ -27,12 +28,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { data: board } = await db.from("testers").select("app_id,full_name,checkins(status)").in("app_id", ids).in("status", ["approved", "completed"]);
   const { data: referred } = await db.from("testers").select("source_tag").in("source_tag", (mine ?? []).map((t) => `ref:${t.id}`)).eq("status", "completed");
   const { data: tasks } = await db.from("daily_tasks").select("*").in("app_id", ids);
+  const { data: alerts } = await db.from("tester_notifications").select("id,title,body,created_at").in("tester_id", (mine ?? []).map((t) => t.id)).order("created_at", { ascending: false }).limit(20);
 
   return (
     <main className="wrap">
-      <LangToggle lang={lang} />
+      <Onboarding role="tester" />
       {process.env.MAINTENANCE_NOTICE && <p className="font-semibold">{process.env.MAINTENANCE_NOTICE}</p>}
       <h1 className="text-2xl font-bold">{L("Your tests")}</h1>
+      <a className="underline" href="/paid-testers">Public paid testers</a>
+      {alerts?.map((a) => <aside key={a.id} className="rounded border border-amber-500 p-3"><b>{a.title}</b><p>{a.body}</p></aside>)}
+      <details className="rounded border p-3"><summary className="font-semibold">Reminder quiet hours</summary><form action={savePreferences} className="space-y-2 pt-2"><label className="flex gap-2"><input name="quiet_hours_enabled" type="checkbox" defaultChecked={preferences?.quiet_hours_enabled} />Pause reminder emails during quiet hours</label><label>Start in Dhaka time<input name="quiet_start" type="time" defaultValue={(preferences?.quiet_start ?? "22:00:00").slice(0, 5)} className="input" /></label><label>End in Dhaka time<input name="quiet_end" type="time" defaultValue={(preferences?.quiet_end ?? "08:00:00").slice(0, 5)} className="input" /></label><button className="underline">Save quiet hours</button></form></details>
       {msg && <p role="status" className="font-semibold">{msg.slice(0, 120)}</p>}
 
       {mine?.map((t) => {
@@ -45,7 +50,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <section key={t.id} className="space-y-3 border-t border-slate-300 pt-4">
             <h2 className="text-xl font-bold">{t.apps.name}</h2>
             <p>{L("Status")}: {t.status}. {L("Payment")}: {t.payment_status}{t.trx_id ? `, transaction ${t.trx_id}` : ""}.</p>
+            {t.payment_status === "unpaid" && <form action={updatePaymentDetails} className="flex flex-wrap items-end gap-2"><input type="hidden" name="tester_id" value={t.id} /><label>Payout number<input name="number" defaultValue={t.payment_number} inputMode="numeric" className="input" /></label><label>Method<select name="method" defaultValue={t.payment_method} className="input"><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></label><button className="underline">Update payout details</button></form>}
+            {(t.status === "completed" || t.public_paid_opt_in) && <form action={updatePublicPaidConsent} className="flex gap-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" defaultChecked={t.public_paid_opt_in} />Show my masked paid confirmation publicly</label><button className="underline">Save</button></form>}
             {t.status === "declined" && <p>Reason: {t.decline_reason || "not given"}. This application will be deleted.</p>}
+            {t.status === "removed" && <p className="font-semibold text-red-700">You were removed after consecutive missed days. Contact the organiser if you need a review.</p>}
             {t.status === "completed" && <p className="font-semibold">Badge: Verified beta tester. Stay opted in until the organiser says otherwise.</p>}
             {["pending", "waitlisted", "approved"].includes(t.status) && <details><summary>Withdraw from this test</summary><form action={withdraw} className="space-y-2 pt-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="sure" />I want to leave this test</label><button className="underline">Withdraw</button></form></details>}
             {t.status === "completed" && <a className="underline" href={`/certificate/${t.id}`}>Open certificate</a>}
@@ -97,6 +105,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {a.invite_code && <input name="invite" required className="input" placeholder="Invite code" />}
             <p className="text-sm">Reward ৳{a.reward_bdt} for {a.required_days} days of testing. {a.grace_days} grace day(s); {a.miss_limit} missed days in a row can remove you. Screenshots are kept up to {a.retention_days} days. {a.rules}</p>
             <label className="flex gap-2"><input type="checkbox" name="consent" required />I accept these terms</label>
+            <label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" />If paid, show my masked name, app, amount and paid date on Orbit’s public paid list</label>
             <button className="btn">{L("Send application")}</button>
           </form>
         </details>

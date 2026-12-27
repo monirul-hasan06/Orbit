@@ -1,36 +1,42 @@
 # Orbit
-Included: tester side, admin apps, approvals, screenshot review, excused and grace days, completion, payment, Gmail list.
-Added: rules page, opt-in confirmation, announcements, ban and blacklist, search and filter, payout totals and CSV, co-admins. Updating an existing database: run `supabase/phase2.sql` once. Also added: withdraw, re-check requests, bulk approve, clone, archive, trusted and milestone badges, install to home screen. Final update: run `supabase/final.sql` once on an existing database. Added Bangla for the tester dashboard, referral, leaderboard, daily quiz, device and source summary, saved note draft, maintenance notice. Not built: Bangla for admin and other pages, side-by-side comparison, late-pattern and risk flags, onboarding tour, quiet hours, auto retention cleanup, automatic backups, bulk pay and delete, message templates, two-step payout lock.
+
+Orbit manages paid Google Play closed tests across multiple apps. Testers apply, opt in through Play, upload daily screenshots, and are paid after verified testing days. Daily screenshots are Orbit's own rule. Meeting Google's minimum does not guarantee production access.
 
 ## Setup
-1. Create a Supabase project. In SQL Editor run `supabase/schema.sql` once.
-2. Authentication: keep **Confirm email ON** (admin access depends on it). Set Site URL to `http://localhost:3000` and add redirect URL `http://localhost:3000/**` (add your live domain later).
-3. For Google login, open Authentication > Sign In / Providers in Supabase and enable Google with your Google OAuth client ID and secret. In Google Cloud, add `https://<your-project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI for that OAuth client. If login reports `Unsupported provider: provider is not enabled`, Google is not enabled for the Supabase project.
-4. Create your admin user under Authentication > Users (auto confirm), with a new strong password.
-5. Copy `.env.example` to `.env.local` and fill it in. `ADMIN_EMAILS` is your admin email. Never share the service role key.
-6. `npm install`, then `npm run dev`.
 
-## Updating from part 1
-Run `supabase/part2.sql` once (new installs only need `schema.sql`). Copy your `.env.local` into this folder.
+1. Create a Supabase project. For a new database, run `supabase/schema.sql` once in the SQL Editor.
+2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run `supabase/whole_site.sql` once.
+3. Keep Supabase email confirmation on. Set the local site URL to `http://localhost:3000` and add `http://localhost:3000/**` to redirect URLs.
+4. Create and confirm the first admin Auth user. Put its email in `ADMIN_EMAILS`.
+5. Copy `.env.example` to `.env.local` and set the values. Never publish the service role key.
+6. Run `npm install`, then `npm run dev`.
 
-## Test data (you can now use the admin page instead)
+Google login is optional. Enable Google under Supabase Authentication > Sign In / Providers and set the OAuth redirect URL to `https://<project-ref>.supabase.co/auth/v1/callback`.
+
+## Scheduled cleanup
+
+Set `CRON_SECRET` to a long random value. Enable `pg_cron` and `pg_net`, then schedule the hourly request below with your deployed domain and the same secret. The job removes expired declined applications and 7-day trash, warns/removes testers after the configured consecutive miss limit, sends queued warning emails outside quiet hours when Resend is configured, and deletes reviewed screenshot files after each app's retention period. Pending screenshots remain until an admin reviews them.
+
 ```sql
-insert into apps(name,slug,package_name,reward_bdt) values('Test App','test-app','com.example.test',300);
--- apply from the dashboard, then approve yourself:
-update testers set status='approved', approved_at=now() where email='your-tester@gmail.com';
-```
-
-## Go live and auto delete
-1. Push to a private GitHub repo, import it in Vercel and add every variable from `.env.example`. `CRON_SECRET` is a long random string.
-2. In Supabase set Site URL and redirect URLs to the live domain.
-3. Enable the `pg_cron` and `pg_net` extensions, then run (replace both placeholders):
-```sql
-select cron.schedule('cleanup','0 * * * *', $$
+select cron.schedule('orbit-cleanup','0 * * * *', $$
   select net.http_get(url:='https://YOUR-DOMAIN/api/cron',
     headers:=jsonb_build_object('Authorization','Bearer YOUR_CRON_SECRET'))
 $$);
 ```
-Declined applications are removed within about an hour after their 24 hours end.
 
-## Test before real testers
-Use a dummy app: apply, approve, upload, review, decline one account, trash and restore, clear, download, purge. Check that the Storage folder is empty.
+## Backups
+
+Use Supabase-managed daily database backups when available on your plan, or enable Point-in-Time Recovery if the project needs finer restore points. Check the Supabase Dashboard under Database > Backups and test a restore into a separate project. Database backups do not include Storage objects; preserve screenshot files separately only if they must be recoverable. Orbit does not provide a separate backup export service. See [Supabase Database backups](https://supabase.com/docs/guides/platform/backups) for current plan availability and restore steps.
+
+## Security and privacy behavior
+
+- Testers can read only their own tester and check-in records through direct Supabase access. Server actions enforce ownership and admin app permissions for writes.
+- Screenshots are in a private bucket. Admin reviewers receive temporary signed links.
+- A paid tester appears on `/paid-testers` only when both the app's public-list switch and the tester's separate consent are on. The list shows a masked name, app, amount, and paid date only.
+- Payout number editing stops when payment is marked processing. Bulk payout has a review and confirmation step; Orbit records an external payment and does not send money.
+- Purging an app removes its tester records, related screenshot files, and Auth accounts that have no other tester records and are not admins. The blacklist is retained.
+- The missed-day automation and screenshot retention require the cron job above.
+
+## Before using real testers
+
+Use a dummy app and two tester accounts. Check cross-account visibility, application and approval limits, screenshot upload/review/retry, missed-day warnings and removal, payout processing and confirmation, co-admin permissions, trash restore, purge, and that screenshot storage is empty after purge. Confirm the cron route runs and test the backup restore procedure separately.

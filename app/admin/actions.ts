@@ -33,27 +33,35 @@ export async function testerAction(f: FormData) {
   const action = str(f, "action");
   const { data: t } = await db.from("testers").select("*,apps(required_days,grace_days,max_testers),checkins(day_number,status)").eq("id", str(f, "tester_id")).single();
   if (!t) back("Tester not found.");
-  const perm = action === "pay" ? "mark_paid" : ["excuse", "grace"].includes(action) ? "verify_checkins" : "approve_testers";
+  const perm = ["pay", "processing", "cancel_processing"].includes(action) ? "mark_paid" : ["excuse", "grace"].includes(action) ? "verify_checkins" : "approve_testers";
   if (!can(perm, t.app_id)) back("No permission.");
   const waiting = ["pending", "waitlisted"].includes(t.status);
   let patch: Record<string, unknown> | null = null;
 
   if (action === "approve" && waiting) {
-    const { count, error } = await db.from("testers").select("id", { count: "exact", head: true })
-      .eq("app_id", t.app_id).in("status", ["approved", "completed"]).is("trashed_at", null);
-    if (error) back("Could not check tester capacity.");
-    if ((count ?? 0) >= t.apps.max_testers) back("This app has reached its tester limit.");
-    patch = { status: "approved", approved_at: new Date().toISOString() };
+    const { data, error } = await db.rpc("approve_testers_atomic", { p_app_id: t.app_id, p_tester_ids: [t.id] });
+    if (error) back("Could not approve tester.");
+    if (!data?.length) back("This app has reached its tester limit or the application changed.");
+    await log(t.app_id, "approve", t.id);
+    await email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.");
+    back("Tester approved.");
   }
   if (action === "waitlist" && t.status === "pending") patch = { status: "waitlisted" };
   if (action === "decline" && waiting) patch = { status: "declined", decline_reason: str(f, "reason"), delete_after: new Date(Date.now() + 86400000).toISOString() };
   if (action === "grace" && t.status === "approved" && t.grace_used < t.apps.grace_days) patch = { grace_used: t.grace_used + 1 };
   if (action === "complete" && t.status === "approved") {
+    if (!t.opted_in_at) back("Confirm Google Play opt-in before completing this tester.");
     const done = t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length;
     if (done < t.apps.required_days) back(`Only ${done} of ${t.apps.required_days} days are verified.`);
     patch = { status: "completed" };
   }
-  if (action === "pay" && t.status === "completed" && t.payment_status !== "paid") {
+  if (action === "processing" && t.status === "completed" && t.payment_status === "unpaid") {
+    patch = { payment_status: "processing" };
+  }
+  if (action === "cancel_processing" && t.status === "completed" && t.payment_status === "processing") {
+    patch = { payment_status: "unpaid" };
+  }
+  if (action === "pay" && t.status === "completed" && t.payment_status === "processing") {
     if (!str(f, "trx")) back("Enter the transaction ID.");
     patch = { payment_status: "paid", trx_id: str(f, "trx"), paid_at: new Date().toISOString() };
   }
@@ -73,10 +81,25 @@ export async function testerAction(f: FormData) {
   const { error } = await db.from("testers").update(patch!).eq("id", t.id).eq("status", t.status).eq("payment_status", t.payment_status);
   if (!error) {
     await log(t.app_id, action, t.id);
-    const note = action === "approve" ? "You are approved. Open your Orbit dashboard to start." : action === "decline" ? `Your application was not accepted. ${str(f, "reason")} It will be deleted after 24 hours.` : action === "pay" ? `Payment sent. Transaction ID: ${str(f, "trx")}` : "";
+    const note = action === "decline" ? `Your application was not accepted. ${str(f, "reason")} It will be deleted after 24 hours.` : action === "pay" ? `Payment sent. Transaction ID: ${str(f, "trx")}` : "";
     if (note) await email(t.email, "Orbit update", note);
   }
   back(error ? "Could not save." : "Saved.");
+}
+
+export async function updateApp(f: FormData) {
+  const { db, can, log } = await access();
+  const id = str(f, "app_id");
+  if (!can("manage_apps", id)) back("No permission.");
+  const name = str(f, "name"), slug = str(f, "slug").toLowerCase(), packageName = str(f, "package_name");
+  const days = Number(str(f, "required_days")), max = Number(str(f, "max_testers"));
+  const reward = Number(str(f, "reward_bdt")), grace = Number(str(f, "grace_days"));
+  const misses = Number(str(f, "miss_limit")), retention = Number(str(f, "retention_days"));
+  const link = str(f, "play_link");
+  if (!name || !/^[a-z0-9-]+$/.test(slug) || !packageName || !Number.isInteger(days) || days < 1 || !Number.isInteger(max) || max < 1 || !Number.isInteger(reward) || reward < 0 || !Number.isInteger(grace) || grace < 0 || !Number.isInteger(misses) || misses < 1 || !Number.isInteger(retention) || retention < 1 || (link && !/^https:\/\//.test(link))) back("Check the app settings and try again.");
+  const { error } = await db.from("apps").update({ name, slug, package_name: packageName, required_days: days, max_testers: max, reward_bdt: reward, grace_days: grace, miss_limit: misses, retention_days: retention, rules: str(f, "rules"), play_link: link || null, show_paid_list: !!f.get("show_paid_list") }).eq("id", id);
+  if (!error) await log(id, "update_app", slug);
+  redirect(`/admin/manage?app=${id}&msg=${encodeURIComponent(error ? "Could not update app settings." : "App settings saved.")}`);
 }
 
 export async function review(id: string, status: "verified" | "rejected", reason: string) {

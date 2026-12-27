@@ -1,0 +1,93 @@
+-- Apply once to an existing Orbit database after the previous Orbit migrations.
+alter table public.testers add column if not exists public_paid_opt_in boolean not null default false;
+alter table public.testers add column if not exists removed_at timestamptz;
+alter table public.testers add column if not exists banned_from_status text;
+alter table public.testers drop constraint if exists testers_status_check;
+alter table public.testers add constraint testers_status_check
+  check (status in ('pending','approved','waitlisted','declined','completed','banned','withdrawn','removed'));
+
+create table if not exists public.tester_notifications(
+  id uuid primary key default gen_random_uuid(),
+  tester_id uuid not null references public.testers on delete cascade,
+  kind text not null,
+  reference_day int not null,
+  title text not null,
+  body text not null,
+  email_sent_at timestamptz,
+  email_claimed_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique(tester_id,kind,reference_day)
+);
+alter table public.tester_notifications add column if not exists email_claimed_at timestamptz;
+create table if not exists public.tester_preferences(
+  user_id uuid primary key references auth.users on delete cascade,
+  quiet_hours_enabled boolean not null default false,
+  quiet_start time not null default '22:00',
+  quiet_end time not null default '08:00',
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.message_templates(
+  id uuid primary key default gen_random_uuid(),
+  app_id uuid not null references public.apps on delete cascade,
+  name text not null,
+  subject text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.auth_cleanup_queue(
+  user_id uuid primary key references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.tester_notifications enable row level security;
+alter table public.tester_preferences enable row level security;
+alter table public.message_templates enable row level security;
+alter table public.auth_cleanup_queue enable row level security;
+grant all on public.tester_notifications, public.tester_preferences, public.message_templates, public.auth_cleanup_queue to service_role;
+grant select on public.tester_notifications, public.tester_preferences to authenticated;
+drop policy if exists own_notifications on public.tester_notifications;
+create policy own_notifications on public.tester_notifications for select to authenticated
+  using(tester_id in(select id from public.testers where user_id=auth.uid()));
+drop policy if exists own_preferences on public.tester_preferences;
+create policy own_preferences on public.tester_preferences for select to authenticated using(user_id=auth.uid());
+
+create or replace function public.approve_testers_atomic(p_app_id uuid, p_tester_ids uuid[])
+returns table(id uuid, email text) language plpgsql security definer set search_path=public as $$
+declare slots integer; max_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_app_id::text, 0));
+  select a.max_testers into max_count from public.apps a where a.id=p_app_id;
+  if max_count is null then return; end if;
+  select greatest(0, max_count-count(*)) into slots from public.testers
+    where app_id=p_app_id and status in ('approved','completed') and trashed_at is null;
+  return query with candidates as (
+    select t.id from public.testers t where t.app_id=p_app_id and t.id=any(p_tester_ids)
+      and t.status in ('pending','waitlisted') and t.trashed_at is null
+    order by t.created_at,t.id limit slots for update
+  ) update public.testers t set status='approved',approved_at=now() from candidates c
+    where t.id=c.id returning t.id,t.email;
+end $$;
+revoke all on function public.approve_testers_atomic(uuid,uuid[]) from public,anon,authenticated;
+grant execute on function public.approve_testers_atomic(uuid,uuid[]) to service_role;
+
+create or replace function public.purge_app_testers_atomic(p_app_id uuid)
+returns table(tester_id uuid,user_id uuid) language plpgsql security definer set search_path=public as $$
+declare reward integer; n integer; paid integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_app_id::text, 0));
+  select reward_bdt into reward from public.apps where id=p_app_id;
+  if reward is null then return; end if;
+  select count(*),coalesce(sum(reward + t.bonus_bdt) filter(where t.payment_status='paid'),0)
+    into n,paid from public.testers t where t.app_id=p_app_id;
+  insert into public.auth_cleanup_queue(user_id)
+    select distinct t.user_id from public.testers t where t.app_id=p_app_id and t.user_id is not null on conflict do nothing;
+  update public.apps set is_active=false,archived_at=coalesce(archived_at,now()),
+    archived_testers=archived_testers+n,archived_paid_bdt=archived_paid_bdt+paid where id=p_app_id;
+  return query with deleted as (
+    delete from public.testers t where t.app_id=p_app_id returning t.id as tester_id,t.user_id
+  ) select d.tester_id,d.user_id from deleted d;
+end $$;
+revoke all on function public.purge_app_testers_atomic(uuid) from public,anon,authenticated;
+grant execute on function public.purge_app_testers_atomic(uuid) to service_role;
+
+create index if not exists tester_notifications_unsent_idx on public.tester_notifications(created_at) where email_sent_at is null;
+create index if not exists tester_retention_idx on public.testers(app_id,status,trashed_at);

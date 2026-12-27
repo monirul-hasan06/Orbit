@@ -2,12 +2,18 @@ import Link from "next/link";
 import { access } from "@/lib/guard";
 import { dayNumber } from "@/lib/time";
 import { createApp, testerAction, toggleApp } from "./actions";
-import { ban } from "./extra";
+import { ban, unban, restoreRemoved } from "./extra";
 import { archive, bulkApprove, cloneApp } from "../batch";
 import CopyButton from "./CopyButton";
+import { beginBulkPayout } from "./payouts";
+import Onboarding from "../Onboarding";
+import { cookies } from "next/headers";
+import { tr } from "@/lib/lang";
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ msg?: string; q?: string; status?: string }> }) {
-  const { db, isSuper, inScope } = await access();
+  const { db, isSuper, inScope, can } = await access();
+  const lang = (await cookies()).get("lang")?.value ?? "en";
+  const L = tr(lang);
   const { msg, q = "", status = "" } = await searchParams;
   const { data: black } = await db.from("blacklist").select("email,payment_number");
   const { data } = await db.from("apps").select("*,testers(*,checkins(day_number,status))").order("created_at", { ascending: false });
@@ -15,55 +21,71 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const Act = ({ id, action, label, field }: { id: string; action: string; label: string; field?: string }) => (
     <form action={testerAction} className="flex gap-1">
       <input type="hidden" name="tester_id" value={id} /><input type="hidden" name="action" value={action} />
-      {field && <input name={field} placeholder={field} className="w-28 rounded border bg-transparent px-2" />}
+      {field && <input name={field} placeholder={L(field)} className="w-28 rounded border bg-transparent px-2" />}
       <button className="rounded border px-3 py-1">{label}</button>
     </form>
   );
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-5">
-      <h1 className="text-2xl font-bold">Admin</h1>
-      <Link href="/admin/review" className="underline">Review screenshots</Link>
+      <h1 className="text-2xl font-bold">{L("Admin")}</h1>
+      <Onboarding role="admin" />
+      <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
+      <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
       {msg && <p role="status" className="font-semibold">{msg.slice(0, 120)}</p>}
-      {isSuper && <Link href="/admin/team" className="block underline">Co-admins</Link>}
-      <form className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder="Search name, Gmail or number" className="rounded border bg-transparent px-2 py-1" />
-        <select name="status" defaultValue={status} className="rounded border bg-transparent">{["", "pending", "waitlisted", "approved", "completed", "declined", "banned", "withdrawn"].map((s) => <option key={s} value={s}>{s || "all"}</option>)}</select>
-        <button className="rounded border px-3">Filter</button></form>
-      {isSuper && <details><summary className="font-semibold">Add an app</summary>
+      {isSuper && <Link href="/admin/team" className="block underline">{L("Co-admins")}</Link>}
+      <form className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder={L("Search name, Gmail or number")} className="rounded border bg-transparent px-2 py-1" />
+        <select name="status" defaultValue={status} className="rounded border bg-transparent">{["", "pending", "waitlisted", "approved", "completed", "declined", "banned", "withdrawn", "removed"].map((s) => <option key={s} value={s}>{L(s || "all")}</option>)}</select>
+        <button className="rounded border px-3">{L("Filter")}</button></form>
+      {isSuper && <details><summary className="font-semibold">{L("Add an app")}</summary>
         <form action={createApp} className="max-w-md space-y-2 pt-2">
-          {["name", "slug", "package", "link", "reward", "invite"].map((n) => <input key={n} name={n} placeholder={n === "link" ? "Play opt-in link" : n === "invite" ? "Invite code (optional)" : n} className="input" />)}
-          <button className="btn">Add app</button>
+          {["name", "slug", "package", "link", "reward", "invite"].map((n) => <input key={n} name={n} placeholder={n === "link" ? L("Play opt-in link") : n === "package" ? L("Package name") : n === "reward" ? L("Reward BDT") : n === "invite" ? L("Invite code (optional)") : L(n === "name" ? "Name" : "Slug")} className="input" />)}
+          <button className="btn">{L("Add an app")}</button>
         </form></details>}
       {apps.map((a) => {
         const testers = a.testers.filter((t: any) => !t.trashed_at);
         const active = testers.filter((t: any) => ["approved", "completed"].includes(t.status));
+        const optedTesters = active.filter((t: any) => !!t.opted_in_at);
+        const opted = optedTesters.length;
+        const continuous = optedTesters.filter((t: any) => Date.now() - Date.parse(t.opted_in_at) >= a.required_days * 86400000).length;
+        const longest = optedTesters.reduce((n: number, t: any) => Math.max(n, dayNumber(t.opted_in_at)), 0);
+        const readiness = Math.min(1, continuous / 12, longest / a.required_days);
         return (
           <section key={a.id} className="space-y-3 border-t pt-4">
-            <h2 className="text-xl font-bold">{a.name}: {active.length} approved testers</h2>
-            {active.length <= 14 && <p className="font-semibold text-red-600">14 or fewer approved testers. Google needs 12 opted in; check the count in Play Console.</p>}
-            <form action={toggleApp}><input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="active" value={String(!a.is_active)} /><button className="underline">{a.is_active ? "Pause this test" : "Resume this test"}</button></form>
-            <Link href={`/admin/manage?app=${a.id}`} className="underline">Tasks, feedback and deletion</Link>
-            <form id={`bulk-${a.id}`} action={bulkApprove}><input type="hidden" name="app_id" value={a.id} /><button className="rounded border px-3 py-1">Approve ticked</button></form>
-            <form action={archive}><input type="hidden" name="app_id" value={a.id} /><button className="underline">Archive</button></form>
-            {isSuper && <details><summary>Clone settings to a new app</summary><form action={cloneApp} className="max-w-xs space-y-2 pt-2"><input type="hidden" name="app_id" value={a.id} />{["name", "slug", "package"].map((n) => <input key={n} name={n} required placeholder={n} className="input" />)}<button className="btn">Clone</button></form></details>}
-            <div className="max-w-xs"><CopyButton text={active.map((t: any) => t.email).join(", ")} /></div>
-            <p>Paid ৳{testers.filter((t: any) => t.payment_status === "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}, still due ৳{active.filter((t: any) => t.payment_status !== "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}. <a className="underline" href={`/api/payouts?app=${a.id}`}>Payout CSV</a></p>
+            <h2 className="text-xl font-bold">{a.name}: {active.length} {L("approved testers")}</h2>
+            {active.length <= 14 && <p className="font-semibold text-red-600">{L("14 or fewer approved testers. Google needs 12 opted in; check the count in Play Console.")}</p>}
+            <section aria-label={L("Play readiness estimate")} className="space-y-1"><p>{L("Play readiness estimate")}: {Math.round(readiness * 100)}% · {opted} {L("confirmations")} · {continuous}/12 {L("recorded for at least")} {a.required_days} {L("days")} · {L("longest recorded opt-in")} {longest} {L("days")}.</p><progress className="w-full" max="100" value={Math.round(readiness * 100)} /><p className="text-sm">{L("This is an Orbit estimate based on tester confirmations. Orbit cannot verify live Play Console opt-in status, and this does not guarantee production access.")}</p></section>
+            {can("manage_apps", a.id) && <form action={toggleApp}><input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="active" value={String(!a.is_active)} /><button className="underline">{L(a.is_active ? "Pause this test" : "Resume this test")}</button></form>}
+            <Link href={`/admin/manage?app=${a.id}`} className="underline">{L("Tasks, feedback and deletion")}</Link>
+            {can("mark_paid", a.id) && <form id={`bulk-pay-${a.id}`} action={beginBulkPayout}><input type="hidden" name="app_id" value={a.id} /><button className="rounded border px-3 py-1">{L("Review selected payouts")}</button></form>}
+            {can("approve_testers", a.id) && <Link href={`/admin/compare?app=${a.id}`} className="underline">{L("Compare tester risk and timing")}</Link>}
+            {can("approve_testers", a.id) && <form id={`bulk-${a.id}`} action={bulkApprove}><input type="hidden" name="app_id" value={a.id} /><button className="rounded border px-3 py-1">{L("Approve ticked")}</button></form>}
+            {can("manage_apps", a.id) && <form action={archive}><input type="hidden" name="app_id" value={a.id} /><button className="underline">{L("Archive")}</button></form>}
+            {isSuper && <details><summary>{L("Clone settings to a new app")}</summary><form action={cloneApp} className="max-w-xs space-y-2 pt-2"><input type="hidden" name="app_id" value={a.id} />{["name", "slug", "package"].map((n) => <input key={n} name={n} required placeholder={L(n === "name" ? "Name" : n === "slug" ? "Slug" : "Package name")} className="input" />)}<button className="btn">{L("Clone")}</button></form></details>}
+            <div className="max-w-xs"><CopyButton text={active.map((t: any) => t.email).join(", ")} lang={lang} /></div>
+            <p>{L("Paid")} ৳{testers.filter((t: any) => t.payment_status === "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}, {L("still due")} ৳{active.filter((t: any) => t.payment_status !== "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}. <a className="underline" href={`/api/payouts?app=${a.id}`}>{L("Payout CSV")}</a></p>
             {testers.filter((t: any) => (!status || t.status === status) && `${t.full_name} ${t.email} ${t.payment_number}`.toLowerCase().includes(q.toLowerCase())).map((t: any) => {
               const today = t.approved_at ? dayNumber(t.approved_at) : 0;
               const done = t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length;
               const last = Math.min(today - 1, a.required_days + t.grace_used);
-              const missed = Math.max(0, last - t.checkins.filter((c: any) => c.day_number <= last).length);
+              const present = new Set(t.checkins.filter((c: any) => c.status !== "rejected").map((c: any) => c.day_number));
+              const missed = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1).filter((day) => !present.has(day)).length;
               return (
                 <div key={t.id} className="space-y-1 rounded border p-3">
-                  <p>{["pending", "waitlisted"].includes(t.status) && <input type="checkbox" name="ids" value={t.id} form={`bulk-${a.id}`} aria-label={`Select ${t.full_name}`} className="mr-2" />}{(data ?? []).some((x) => x.id !== a.id && x.testers.some((o: any) => o.email === t.email && o.status === "completed")) && <span className="mr-2 font-semibold text-teal-700">Trusted</span>}<b>{t.full_name}</b> ({t.email}), {t.payment_method} {t.payment_number}</p>
-                  <p>{t.status}, {t.payment_status}. Verified {done}/{a.required_days}, missed {missed}.</p>
-                  {black?.some((b) => b.email === t.email || b.payment_number === t.payment_number) && <p className="font-semibold text-red-600">On the blacklist</p>}
-                  {["approved", "completed"].includes(t.status) && !t.opted_in_at && <p>Opt-in not confirmed</p>}
+                  <p>{["pending", "waitlisted"].includes(t.status) && can("approve_testers", a.id) && <input type="checkbox" name="ids" value={t.id} form={`bulk-${a.id}`} aria-label={`Select ${t.full_name}`} className="mr-2" />}{(data ?? []).some((x) => x.id !== a.id && x.testers.some((o: any) => o.email === t.email && o.status === "completed")) && <span className="mr-2 font-semibold text-teal-700">{L("Trusted")}</span>}<b>{t.full_name}</b> ({t.email}), {t.payment_method} {t.payment_number}</p>
+                  <p>{L(t.status)}, {L(t.payment_status)}. {L("Verified")} {done}/{a.required_days}, {L("missed")} {missed}.</p>
+                    {t.status === "completed" && t.payment_status === "unpaid" && can("mark_paid", a.id) && <label className="mr-3"><input type="checkbox" name="tester_ids" value={t.id} form={`bulk-pay-${a.id}`} className="mr-2" />{L("Select payout")}</label>}
+                  {black?.some((b) => b.email === t.email || b.payment_number === t.payment_number) && <p className="font-semibold text-red-600">{L("On the blacklist")}</p>}
+                  {["approved", "completed"].includes(t.status) && !t.opted_in_at && <p>{L("Opt-in not confirmed")}</p>}
                   <div className="flex flex-wrap gap-2">
-                    {t.status !== "banned" && <form action={ban}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border border-red-600 px-3 py-1">Ban</button></form>}
-                    {["pending", "waitlisted"].includes(t.status) && <><Act id={t.id} action="approve" label="Approve" />{t.status === "pending" && <Act id={t.id} action="waitlist" label="Waitlist" />}<Act id={t.id} action="decline" label="Decline" field="reason" /></>}
-                    {t.status === "approved" && <><Act id={t.id} action="excuse" label="Excuse day" field="day" /><Act id={t.id} action="grace" label="Add grace day" /><Act id={t.id} action="complete" label="Mark completed" /></>}
-                    {t.status === "completed" && t.payment_status !== "paid" && <Act id={t.id} action="pay" label="Mark paid" field="trx" />}
+                    {t.status !== "banned" && can("ban", a.id) && <form action={ban}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border border-red-600 px-3 py-1">{L("Ban")}</button></form>}
+                    {["pending", "waitlisted"].includes(t.status) && can("approve_testers", a.id) && <><Act id={t.id} action="approve" label={L("Approve")} />{t.status === "pending" && <Act id={t.id} action="waitlist" label={L("Waitlist")} />}<Act id={t.id} action="decline" label={L("Decline")} field="reason" /></>}
+                    {t.status === "approved" && can("verify_checkins", a.id) && <><Act id={t.id} action="excuse" label={L("Excuse day")} field="day" /><Act id={t.id} action="grace" label={L("Add grace day")} /><Act id={t.id} action="complete" label={L("Mark completed")} /></>}
+                    {t.status === "completed" && t.payment_status === "unpaid" && can("mark_paid", a.id) && <Act id={t.id} action="processing" label={L("Start payout")} />}
+                    {t.status === "completed" && t.payment_status === "processing" && can("mark_paid", a.id) && <Act id={t.id} action="pay" label={L("Confirm paid")} field="trx" />}
+                    {t.status === "completed" && t.payment_status === "processing" && can("mark_paid", a.id) && <Act id={t.id} action="cancel_processing" label={L("Cancel payout")} />}
+                    {t.status === "banned" && can("ban", a.id) && <form action={unban}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border px-3 py-1">{L("Unban")}</button></form>}
+                    {t.status === "removed" && can("approve_testers", a.id) && <form action={restoreRemoved}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border px-3 py-1">{L("Restore tester")}</button></form>}
                   </div>
                 </div>
               );

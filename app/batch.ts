@@ -43,19 +43,23 @@ export async function bulkApprove(f: FormData) {
   const id = s(f, "app_id"), ids = f.getAll("ids").map(String);
   if (!can("approve_testers", id)) go("/admin", "No permission.");
   if (!ids.length) go("/admin", "Tick some testers first.");
-  const { data: app, error: appError } = await db.from("apps").select("max_testers").eq("id", id).maybeSingle();
-  const { count, error: countError } = await db.from("testers").select("id", { count: "exact", head: true })
-    .eq("app_id", id).in("status", ["approved", "completed"]).is("trashed_at", null);
-  if (appError || countError) go("/admin", "Could not check tester capacity.");
-  if (!app) go("/admin", "App not found.");
-  const capacity = Math.max(0, app!.max_testers - (count ?? 0));
-  if (!capacity) go("/admin", "This app has reached its tester limit.");
-  const { data, error } = await db.from("testers").update({ status: "approved", approved_at: new Date().toISOString() }).eq("app_id", id).in("id", ids.slice(0, capacity)).in("status", ["pending", "waitlisted"]).select("id,email");
+  const { data, error } = await db.rpc("approve_testers_atomic", { p_app_id: id, p_tester_ids: ids });
+  const rows = (data ?? []) as { id: string; email: string }[];
   if (!error) {
-    await log(id, "bulk_approve", String(data.length));
-    await Promise.all(data.map((t) => email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.")));
+    await log(id, "bulk_approve", String(rows.length));
+    await Promise.all(rows.map((t) => email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.")));
   }
-  go("/admin", error ? "Could not approve." : `${data.length} approved.`);
+  go("/admin", error ? "Could not approve." : `${rows.length} approved.`);
+}
+
+export async function bulkTrash(f: FormData) {
+  const { db, can, log } = await access();
+  const id = s(f, "app_id"), ids = f.getAll("tester_ids").map(String);
+  if (!can("danger_zone", id)) go("/admin", "No permission.");
+  if (!ids.length) go(`/admin/manage?app=${id}`, "Select testers to trash.");
+  const { error } = await db.from("testers").update({ trashed_at: new Date().toISOString() }).eq("app_id", id).in("id", ids);
+  if (!error) await log(id, "bulk_trash", String(ids.length));
+  go(`/admin/manage?app=${id}`, error ? "Could not trash testers." : `${ids.length} tester(s) moved to trash.`);
 }
 
 export async function cloneApp(f: FormData) {

@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { access } from "@/lib/guard";
-import { deleteTester, removeFiles } from "@/lib/cleanup";
+import { removeFiles } from "@/lib/cleanup";
 
 export async function manage(f: FormData) {
   const { db, can, log } = await access();
@@ -38,14 +38,10 @@ export async function manage(f: FormData) {
       const recent = await db.from("activity_logs").select("id").eq("app_id", id).eq("action", "export").gte("created_at", new Date(Date.now() - 3600000).toISOString()).limit(1);
       if (!recent.data?.length) message = "Download the summary first (within the last hour).";
       else {
-        const { data: testers, error } = await db.from("testers").select("id,app_id,payment_status,bonus_bdt").eq("app_id", id);
-        if (error) throw error;
-        const paid = testers.filter((t) => t.payment_status === "paid").reduce((s, t) => s + app.reward_bdt + t.bonus_bdt, 0);
-        const saved = await db.from("apps").update({ is_active: false, archived_at: new Date().toISOString(), archived_testers: app.archived_testers + testers.length, archived_paid_bdt: app.archived_paid_bdt + paid }).eq("id", id);
-        if (saved.error) throw saved.error;
         await removeFiles(id);
-        for (const t of testers) await deleteTester(t);
-        message = "Project users purged.";
+        const { data, error } = await db.rpc("purge_app_testers_atomic", { p_app_id: id });
+        if (error) throw error;
+        message = `${data?.length ?? 0} project users purged. Auth accounts without other tester records will be cleaned by the next cron run.`;
       }
     } else message = "Unknown action.";
     await log(id, action, message);

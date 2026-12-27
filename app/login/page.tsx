@@ -1,12 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase";
+import { tr } from "@/lib/lang";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState("en");
+  useEffect(() => { if (document.cookie.includes("lang=bn")) setLang("bn"); }, []);
+  const L = tr(lang);
 
   async function run(mode: "in" | "up" | "reset" | "google") {
     setBusy(true); setMsg("");
@@ -33,13 +37,13 @@ export default function Login() {
 
   return (
     <main className="wrap">
-      <h1 className="text-2xl font-bold">Log in</h1>
-      <input className="input" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <input className="input" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button className="btn" disabled={busy} onClick={() => run("in")}>Log in</button>
-      <button className="btn" disabled={busy} onClick={() => run("up")}>Create account</button>
-      <button className="btn" disabled={busy} onClick={() => run("google")}>Continue with Google</button>
-      <button className="underline text-sm" disabled={busy} onClick={() => run("reset")}>Forgot password</button>
+      <h1 className="text-2xl font-bold">{L("Log in")}</h1>
+      <input className="input" type="email" placeholder={L("Email")} value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className="input" type="password" placeholder={L("Password")} value={password} onChange={(e) => setPassword(e.target.value)} />
+      <button className="btn" disabled={busy} onClick={() => run("in")}>{L("Log in")}</button>
+      <button className="btn" disabled={busy} onClick={() => run("up")}>{L("Create account")}</button>
+      <button className="btn" disabled={busy} onClick={() => run("google")}>{L("Continue with Google")}</button>
+      <button className="underline text-sm" disabled={busy} onClick={() => run("reset")}>{L("Forgot password")}</button>
       <p role="status">{msg}</p>
     </main>
   );
