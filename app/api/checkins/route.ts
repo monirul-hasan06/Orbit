@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   const app = t.apps as unknown as { required_days: number; is_active: boolean };
   const today = dayNumber(t.approved_at);
   const day = Number(f.get("day"));
+  if (!Number.isInteger(day) || day < 1) return fail("Invalid test day.");
   const { data: old } = await db.from("checkins").select("id,status,proof_path").eq("tester_id", t.id).eq("day_number", day).maybeSingle();
   const redo = old?.status === "rejected";
   if (!redo && (old || day !== today || day > app.required_days + t.grace_used)) return fail("This day is closed or already submitted.");

@@ -31,14 +31,20 @@ export async function toggleApp(f: FormData) {
 export async function testerAction(f: FormData) {
   const { db, can, log } = await access();
   const action = str(f, "action");
-  const { data: t } = await db.from("testers").select("*,apps(required_days,grace_days),checkins(day_number,status)").eq("id", str(f, "tester_id")).single();
+  const { data: t } = await db.from("testers").select("*,apps(required_days,grace_days,max_testers),checkins(day_number,status)").eq("id", str(f, "tester_id")).single();
   if (!t) back("Tester not found.");
   const perm = action === "pay" ? "mark_paid" : ["excuse", "grace"].includes(action) ? "verify_checkins" : "approve_testers";
   if (!can(perm, t.app_id)) back("No permission.");
   const waiting = ["pending", "waitlisted"].includes(t.status);
   let patch: Record<string, unknown> | null = null;
 
-  if (action === "approve" && waiting) patch = { status: "approved", approved_at: new Date().toISOString() };
+  if (action === "approve" && waiting) {
+    const { count, error } = await db.from("testers").select("id", { count: "exact", head: true })
+      .eq("app_id", t.app_id).in("status", ["approved", "completed"]).is("trashed_at", null);
+    if (error) back("Could not check tester capacity.");
+    if ((count ?? 0) >= t.apps.max_testers) back("This app has reached its tester limit.");
+    patch = { status: "approved", approved_at: new Date().toISOString() };
+  }
   if (action === "waitlist" && t.status === "pending") patch = { status: "waitlisted" };
   if (action === "decline" && waiting) patch = { status: "declined", decline_reason: str(f, "reason"), delete_after: new Date(Date.now() + 86400000).toISOString() };
   if (action === "grace" && t.status === "approved" && t.grace_used < t.apps.grace_days) patch = { grace_used: t.grace_used + 1 };

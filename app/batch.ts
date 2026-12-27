@@ -43,7 +43,14 @@ export async function bulkApprove(f: FormData) {
   const id = s(f, "app_id"), ids = f.getAll("ids").map(String);
   if (!can("approve_testers", id)) go("/admin", "No permission.");
   if (!ids.length) go("/admin", "Tick some testers first.");
-  const { data, error } = await db.from("testers").update({ status: "approved", approved_at: new Date().toISOString() }).eq("app_id", id).in("id", ids).in("status", ["pending", "waitlisted"]).select("id,email");
+  const { data: app, error: appError } = await db.from("apps").select("max_testers").eq("id", id).maybeSingle();
+  const { count, error: countError } = await db.from("testers").select("id", { count: "exact", head: true })
+    .eq("app_id", id).in("status", ["approved", "completed"]).is("trashed_at", null);
+  if (appError || countError) go("/admin", "Could not check tester capacity.");
+  if (!app) go("/admin", "App not found.");
+  const capacity = Math.max(0, app!.max_testers - (count ?? 0));
+  if (!capacity) go("/admin", "This app has reached its tester limit.");
+  const { data, error } = await db.from("testers").update({ status: "approved", approved_at: new Date().toISOString() }).eq("app_id", id).in("id", ids.slice(0, capacity)).in("status", ["pending", "waitlisted"]).select("id,email");
   if (!error) {
     await log(id, "bulk_approve", String(data.length));
     await Promise.all(data.map((t) => email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.")));
