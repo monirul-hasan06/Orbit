@@ -32,7 +32,7 @@ export default function Login() {
           : error.message,
       );
     }
-    else if (mode === "in") location.href = "/dashboard";
+    else if (mode === "in") location.href = "/auth/landing";
     else if (mode !== "google") setMsg("Check your email for the link.");
   }
 
