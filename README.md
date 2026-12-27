@@ -13,6 +13,12 @@ Orbit manages paid Google Play closed tests across multiple apps. Testers apply,
 
 Google login is optional. Enable Google under Supabase Authentication > Sign In / Providers and set the OAuth redirect URL to `https://<project-ref>.supabase.co/auth/v1/callback`.
 
+## Install Orbit
+
+Orbit includes a web app manifest, install icons, a service worker, and an install control. Serve it over HTTPS in production (localhost is supported for development). On supported browsers, select **Install Orbit** and accept the browser prompt. On iPhone or iPad, open Orbit in Safari, select Share, then Add to Home Screen.
+
+Offline support is intentionally limited to the offline help page and static app assets. Dashboard, admin, authentication, API responses, screenshots, and account data are never cached for offline use.
+
 ## Deploy to Vercel
 
 1. Push this repository to a private GitHub repository and import it in Vercel as a Next.js project.

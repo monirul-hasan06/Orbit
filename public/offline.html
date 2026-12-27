@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f766e">
+    <title>Orbit is offline</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #f8fafc; color: #0f172a; }
+      main { width: min(90vw, 32rem); padding: 2rem; border: 1px solid #cbd5e1; border-radius: 1.25rem; background: white; box-shadow: 0 10px 30px #0f172a12; }
+      h1 { margin-top: 0; color: #0f766e; }
+      button { min-height: 2.75rem; margin-top: .75rem; padding: .65rem 1rem; border: 0; border-radius: .75rem; background: #0f766e; color: white; font: inherit; font-weight: 700; }
+      @media (prefers-color-scheme: dark) { body { background: #020617; color: #e2e8f0; } main { background: #0f172a; border-color: #334155; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Orbit is offline</h1>
+      <p>You need an internet connection to open your dashboard or submit a check-in. Your private account data is never saved for offline use.</p>
+      <hr>
+      <h1 lang="bn">Orbit অফলাইনে আছে</h1>
+      <p lang="bn">ড্যাশবোর্ড খুলতে বা চেক-ইন জমা দিতে ইন্টারনেট সংযোগ দরকার। আপনার ব্যক্তিগত অ্যাকাউন্টের তথ্য অফলাইনে সংরক্ষণ করা হয় না।</p>
+      <button type="button" onclick="location.reload()">Try again / আবার চেষ্টা করুন</button>
+    </main>
+  </body>
+</html>
