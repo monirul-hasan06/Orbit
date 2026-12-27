@@ -48,3 +48,34 @@ export async function manage(f: FormData) {
   } catch { message = "Some items could not be deleted. Run it again."; }
   back(message);
 }
+
+export async function deleteApp(f: FormData) {
+  const { db, can, log } = await access();
+  const id = String(f.get("app_id") ?? "");
+  const back = (message: string): never => redirect(`/admin/manage?app=${encodeURIComponent(id)}&msg=${encodeURIComponent(message)}`);
+  if (!can("danger_zone", id)) back("No permission.");
+
+  const { data: app, error: appError } = await db.from("apps").select("id,slug,name").eq("id", id).maybeSingle();
+  if (appError || !app) return back("App not found.");
+  if (String(f.get("slug") ?? "") !== app.slug || f.get("confirm") !== "on") return back("Type the app slug and tick the confirmation box.");
+
+  const recent = await db.from("activity_logs").select("id").eq("app_id", id).eq("action", "export")
+    .gte("created_at", new Date(Date.now() - 3600000).toISOString()).limit(1);
+  if (recent.error || !recent.data?.length) return back("Download the summary first (within the last hour).");
+
+  try {
+    const paused = await db.from("apps").update({ is_active: false }).eq("id", id);
+    if (paused.error) throw paused.error;
+    await removeFiles(id);
+    const purged = await db.rpc("purge_app_testers_atomic", { p_app_id: id });
+    if (purged.error) throw purged.error;
+    await log(id, "delete_app", app.slug);
+    const deleted = await db.from("apps").delete().eq("id", id).eq("slug", app.slug).select("id").maybeSingle();
+    if (deleted.error) throw deleted.error;
+    if (!deleted.data) throw new Error("App row was not deleted");
+  } catch (error) {
+    console.error("Admin app deletion failed", error instanceof Error ? error.message : "Unknown error");
+    back("App deletion did not finish. It is paused; review the error and try again.");
+  }
+  redirect(`/admin?msg=${encodeURIComponent(`${app.name} was deleted. Orphaned tester accounts will be cleaned by the next cron run.`)}`);
+}

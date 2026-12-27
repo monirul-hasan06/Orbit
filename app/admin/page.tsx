@@ -9,6 +9,7 @@ import { beginBulkPayout } from "./payouts";
 import Onboarding from "../Onboarding";
 import { cookies } from "next/headers";
 import { tr } from "@/lib/lang";
+import LoadingButton from "../LoadingButton";
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ msg?: string; q?: string; status?: string }> }) {
   const { db, isSuper, inScope, can } = await access();
@@ -22,7 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <form action={testerAction} className="flex gap-1">
       <input type="hidden" name="tester_id" value={id} /><input type="hidden" name="action" value={action} />
       {field && <input name={field} placeholder={L(field)} className="w-28 rounded border bg-transparent px-2" />}
-      <button className="rounded border px-3 py-1">{label}</button>
+      <LoadingButton className="rounded border px-3 py-1" pendingText={L("Saving…")}>{label}</LoadingButton>
     </form>
   );
 
@@ -30,7 +31,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <main className="wrap">
       <header className="panel flex flex-wrap items-center justify-between gap-4">
         <div><p className="eyebrow">Orbit</p><h1 className="text-2xl font-bold">{L("Admin")}</h1></div>
-        <form action="/auth/signout" method="post"><button className="btn" type="submit">{L("Log out")}</button></form>
+        <form action="/auth/signout" method="post"><LoadingButton className="btn" pendingText={L("Signing out…")}>{L("Log out")}</LoadingButton></form>
       </header>
       <Onboarding role="admin" />
       <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
@@ -49,7 +50,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <label className="field-label">{L("Reward BDT")}<input name="reward" type="number" min="0" defaultValue="0" className="input" /></label>
           <label className="field-label">{L("Invite code (optional)")}<input name="invite" maxLength={300} className="input" /></label>
           <p className="text-sm text-slate-600 dark:text-slate-300 sm:col-span-2">{L("Required days and tester limits can be adjusted after creating the app.")}</p>
-          <button className="btn sm:col-span-2">{L("Add an app")}</button>
+          <LoadingButton className="btn sm:col-span-2" pendingText={L("Adding app…")}>{L("Add an app")}</LoadingButton>
         </form></details> : <p className="notice">{L("Only the primary admin can add apps. Co-admins can manage existing apps when granted permission.")}</p>}
       {apps.map((a) => {
         const testers = a.testers.filter((t: any) => !t.trashed_at);
@@ -64,13 +65,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <h2 className="text-xl font-bold">{a.name}: {active.length} {L("approved testers")}</h2>
             {active.length <= 14 && <p className="font-semibold text-red-600">{L("14 or fewer approved testers. Google needs 12 opted in; check the count in Play Console.")}</p>}
             <section aria-label={L("Play readiness estimate")} className="space-y-1"><p>{L("Play readiness estimate")}: {Math.round(readiness * 100)}% · {opted} {L("confirmations")} · {continuous}/12 {L("recorded for at least")} {a.required_days} {L("days")} · {L("longest recorded opt-in")} {longest} {L("days")}.</p><progress className="w-full" max="100" value={Math.round(readiness * 100)} /><p className="text-sm">{L("This is an Orbit estimate based on tester confirmations. Orbit cannot verify live Play Console opt-in status, and this does not guarantee production access.")}</p></section>
-            {can("manage_apps", a.id) && <form action={toggleApp}><input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="active" value={String(!a.is_active)} /><button className="underline">{L(a.is_active ? "Pause this test" : "Resume this test")}</button></form>}
+            {can("manage_apps", a.id) && <form action={toggleApp}><input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="active" value={String(!a.is_active)} /><LoadingButton className="underline" pendingText={L("Saving…")}>{L(a.is_active ? "Pause this test" : "Resume this test")}</LoadingButton></form>}
             <Link href={`/admin/manage?app=${a.id}`} className="underline">{L("Tasks, feedback and deletion")}</Link>
-            {can("mark_paid", a.id) && <form id={`bulk-pay-${a.id}`} action={beginBulkPayout}><input type="hidden" name="app_id" value={a.id} /><button className="rounded border px-3 py-1">{L("Review selected payouts")}</button></form>}
+            {can("mark_paid", a.id) && <form id={`bulk-pay-${a.id}`} action={beginBulkPayout}><input type="hidden" name="app_id" value={a.id} /><LoadingButton className="rounded border px-3 py-1" pendingText={L("Opening review…")}>{L("Review selected payouts")}</LoadingButton></form>}
             {can("approve_testers", a.id) && <Link href={`/admin/compare?app=${a.id}`} className="underline">{L("Compare tester risk and timing")}</Link>}
-            {can("approve_testers", a.id) && <form id={`bulk-${a.id}`} action={bulkApprove}><input type="hidden" name="app_id" value={a.id} /><button className="rounded border px-3 py-1">{L("Approve ticked")}</button></form>}
-            {can("manage_apps", a.id) && <form action={archive}><input type="hidden" name="app_id" value={a.id} /><button className="underline">{L("Archive")}</button></form>}
-            {isSuper && <details><summary>{L("Clone settings to a new app")}</summary><form action={cloneApp} className="max-w-xs space-y-2 pt-2"><input type="hidden" name="app_id" value={a.id} />{["name", "slug", "package"].map((n) => <input key={n} name={n} required placeholder={L(n === "name" ? "Name" : n === "slug" ? "Slug" : "Package name")} className="input" />)}<button className="btn">{L("Clone")}</button></form></details>}
+            {can("approve_testers", a.id) && <form id={`bulk-${a.id}`} action={bulkApprove}><input type="hidden" name="app_id" value={a.id} /><LoadingButton className="rounded border px-3 py-1" pendingText={L("Approving…")}>{L("Approve ticked")}</LoadingButton></form>}
+            {can("manage_apps", a.id) && <form action={archive}><input type="hidden" name="app_id" value={a.id} /><LoadingButton className="underline" pendingText={L("Archiving…")}>{L("Archive")}</LoadingButton></form>}
+            {isSuper && <details><summary>{L("Clone settings to a new app")}</summary><form action={cloneApp} className="max-w-xs space-y-2 pt-2"><input type="hidden" name="app_id" value={a.id} />{["name", "slug", "package"].map((n) => <input key={n} name={n} required placeholder={L(n === "name" ? "Name" : n === "slug" ? "Slug" : "Package name")} className="input" />)}<LoadingButton pendingText={L("Cloning…")}>{L("Clone")}</LoadingButton></form></details>}
             <div className="max-w-xs"><CopyButton text={active.map((t: any) => t.email).join(", ")} lang={lang} /></div>
             <p>{L("Paid")} ৳{testers.filter((t: any) => t.payment_status === "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}, {L("still due")} ৳{active.filter((t: any) => t.payment_status !== "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}. <a className="underline" href={`/api/payouts?app=${a.id}`}>{L("Payout CSV")}</a></p>
             {testers.filter((t: any) => (!status || t.status === status) && `${t.full_name} ${t.email} ${t.payment_number}`.toLowerCase().includes(q.toLowerCase())).map((t: any) => {
@@ -87,14 +88,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                   {black?.some((b) => b.email === t.email || b.payment_number === t.payment_number) && <p className="font-semibold text-red-600">{L("On the blacklist")}</p>}
                   {["approved", "completed"].includes(t.status) && !t.opted_in_at && <p>{L("Opt-in not confirmed")}</p>}
                   <div className="flex flex-wrap gap-2">
-                    {t.status !== "banned" && can("ban", a.id) && <form action={ban}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border border-red-600 px-3 py-1">{L("Ban")}</button></form>}
+                    {t.status !== "banned" && can("ban", a.id) && <form action={ban}><input type="hidden" name="tester_id" value={t.id} /><LoadingButton className="rounded border border-red-600 px-3 py-1" pendingText={L("Saving…")}>{L("Ban")}</LoadingButton></form>}
                     {["pending", "waitlisted"].includes(t.status) && can("approve_testers", a.id) && <><Act id={t.id} action="approve" label={L("Approve")} />{t.status === "pending" && <Act id={t.id} action="waitlist" label={L("Waitlist")} />}<Act id={t.id} action="decline" label={L("Decline")} field="reason" /></>}
                     {t.status === "approved" && can("verify_checkins", a.id) && <><Act id={t.id} action="excuse" label={L("Excuse day")} field="day" /><Act id={t.id} action="grace" label={L("Add grace day")} /><Act id={t.id} action="complete" label={L("Mark completed")} /></>}
                     {t.status === "completed" && t.payment_status === "unpaid" && can("mark_paid", a.id) && <Act id={t.id} action="processing" label={L("Start payout")} />}
                     {t.status === "completed" && t.payment_status === "processing" && can("mark_paid", a.id) && <Act id={t.id} action="pay" label={L("Confirm paid")} field="trx" />}
                     {t.status === "completed" && t.payment_status === "processing" && can("mark_paid", a.id) && <Act id={t.id} action="cancel_processing" label={L("Cancel payout")} />}
-                    {t.status === "banned" && can("ban", a.id) && <form action={unban}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border px-3 py-1">{L("Unban")}</button></form>}
-                    {t.status === "removed" && can("approve_testers", a.id) && <form action={restoreRemoved}><input type="hidden" name="tester_id" value={t.id} /><button className="rounded border px-3 py-1">{L("Restore tester")}</button></form>}
+                    {t.status === "banned" && can("ban", a.id) && <form action={unban}><input type="hidden" name="tester_id" value={t.id} /><LoadingButton className="rounded border px-3 py-1" pendingText={L("Saving…")}>{L("Unban")}</LoadingButton></form>}
+                    {t.status === "removed" && can("approve_testers", a.id) && <form action={restoreRemoved}><input type="hidden" name="tester_id" value={t.id} /><LoadingButton className="rounded border px-3 py-1" pendingText={L("Saving…")}>{L("Restore tester")}</LoadingButton></form>}
                   </div>
                 </div>
               );

@@ -7,6 +7,7 @@ import { cookies, headers } from "next/headers";
 import { tr } from "@/lib/lang";
 import Upload from "./Upload";
 import Onboarding from "../Onboarding";
+import LoadingButton from "../LoadingButton";
 
 const color: Record<string, string> = { verified: "bg-green-600 text-white", excused: "bg-green-600 text-white", pending: "bg-yellow-400 text-black", rejected: "bg-red-600 text-white", missed: "bg-red-600 text-white", upcoming: "bg-slate-300 text-black dark:bg-slate-700 dark:text-white" };
 
@@ -37,7 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <h1 className="text-2xl font-bold">{L("Your tests")}</h1>
       <a className="underline" href="/paid-testers">Public paid testers</a>
       {alerts?.map((a) => <aside key={a.id} className="rounded border border-amber-500 p-3"><b>{a.title}</b><p>{a.body}</p></aside>)}
-      <details className="rounded border p-3"><summary className="font-semibold">Reminder quiet hours</summary><form action={savePreferences} className="space-y-2 pt-2"><label className="flex gap-2"><input name="quiet_hours_enabled" type="checkbox" defaultChecked={preferences?.quiet_hours_enabled} />Pause reminder emails during quiet hours</label><label>Start in Dhaka time<input name="quiet_start" type="time" defaultValue={(preferences?.quiet_start ?? "22:00:00").slice(0, 5)} className="input" /></label><label>End in Dhaka time<input name="quiet_end" type="time" defaultValue={(preferences?.quiet_end ?? "08:00:00").slice(0, 5)} className="input" /></label><button className="underline">Save quiet hours</button></form></details>
+      <details className="rounded border p-3"><summary className="font-semibold">Reminder quiet hours</summary><form action={savePreferences} className="space-y-2 pt-2"><label className="flex gap-2"><input name="quiet_hours_enabled" type="checkbox" defaultChecked={preferences?.quiet_hours_enabled} />Pause reminder emails during quiet hours</label><label>Start in Dhaka time<input name="quiet_start" type="time" defaultValue={(preferences?.quiet_start ?? "22:00:00").slice(0, 5)} className="input" /></label><label>End in Dhaka time<input name="quiet_end" type="time" defaultValue={(preferences?.quiet_end ?? "08:00:00").slice(0, 5)} className="input" /></label><LoadingButton className="underline" pendingText={L("Saving…")}>Save quiet hours</LoadingButton></form></details>
       {msg && <p role="status" className="font-semibold">{msg.slice(0, 120)}</p>}
 
       {mine?.map((t) => {
@@ -50,12 +51,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <section key={t.id} className="panel space-y-3">
             <h2 className="text-xl font-bold">{t.apps.name}</h2>
             <p>{L("Status")}: {t.status}. {L("Payment")}: {t.payment_status}{t.trx_id ? `, transaction ${t.trx_id}` : ""}.</p>
-            {t.payment_status === "unpaid" && <form action={updatePaymentDetails} className="flex flex-wrap items-end gap-2"><input type="hidden" name="tester_id" value={t.id} /><label>Payout number<input name="number" defaultValue={t.payment_number} inputMode="numeric" className="input" /></label><label>Method<select name="method" defaultValue={t.payment_method} className="input"><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></label><button className="underline">Update payout details</button></form>}
-            {(t.status === "completed" || t.public_paid_opt_in) && <form action={updatePublicPaidConsent} className="flex gap-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" defaultChecked={t.public_paid_opt_in} />Show my masked paid confirmation publicly</label><button className="underline">Save</button></form>}
+            {t.payment_status === "unpaid" && <form action={updatePaymentDetails} className="flex flex-wrap items-end gap-2"><input type="hidden" name="tester_id" value={t.id} /><label>Payout number<input name="number" defaultValue={t.payment_number} inputMode="numeric" className="input" /></label><label>Method<select name="method" defaultValue={t.payment_method} className="input"><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></label><LoadingButton className="underline" pendingText={L("Saving…")}>Update payout details</LoadingButton></form>}
+            {(t.status === "completed" || t.public_paid_opt_in) && <form action={updatePublicPaidConsent} className="flex gap-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" defaultChecked={t.public_paid_opt_in} />Show my masked paid confirmation publicly</label><LoadingButton className="underline" pendingText={L("Saving…")}>Save</LoadingButton></form>}
             {t.status === "declined" && <p>Reason: {t.decline_reason || "not given"}. This application will be deleted.</p>}
             {t.status === "removed" && <p className="font-semibold text-red-700">You were removed after consecutive missed days. Contact the organiser if you need a review.</p>}
             {t.status === "completed" && <p className="font-semibold">Badge: Verified beta tester. Stay opted in until the organiser says otherwise.</p>}
-            {["pending", "waitlisted", "approved"].includes(t.status) && <details><summary>Withdraw from this test</summary><form action={withdraw} className="space-y-2 pt-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="sure" />I want to leave this test</label><button className="underline">Withdraw</button></form></details>}
+            {["pending", "waitlisted", "approved"].includes(t.status) && <details><summary>Withdraw from this test</summary><form action={withdraw} className="space-y-2 pt-2"><input type="hidden" name="tester_id" value={t.id} /><label className="flex gap-2"><input type="checkbox" name="sure" />I want to leave this test</label><LoadingButton className="underline" pendingText={L("Saving…")}>Withdraw</LoadingButton></form></details>}
             {t.status === "completed" && <a className="underline" href={`/certificate/${t.id}`}>Open certificate</a>}
             {t.status === "approved" && <>
               <p>{todays?.filter((c) => c.app_id === t.app_id).length ?? 0} testers in this batch have checked in today.</p>
@@ -63,7 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {process.env.NEXT_PUBLIC_SUPPORT_URL && <a className="block underline" href={process.env.NEXT_PUBLIC_SUPPORT_URL}>Contact support</a>}
               {notices?.filter((n) => n.app_id === t.app_id && (n.scheduled_day ?? 0) <= today).map((n) => <p key={n.id}><b>{n.title}:</b> {n.body}</p>)}
               {t.apps.play_link && /^https:\/\//.test(t.apps.play_link) && <a className="btn block text-center" href={t.apps.play_link}>{L("Open Play Store opt-in link")}</a>}
-              {!t.opted_in_at && <form action={optIn}><input type="hidden" name="tester_id" value={t.id} /><button className="btn">{L("I have opted in on Google Play")}</button></form>}
+              {!t.opted_in_at && <form action={optIn}><input type="hidden" name="tester_id" value={t.id} /><LoadingButton className="btn" pendingText={L("Saving…")}>{L("I have opted in on Google Play")}</LoadingButton></form>}
               <ol className="grid grid-cols-7 gap-1">
                 {Array.from({ length: total }, (_, i) => i + 1).map((d) => {
                   const s: string = byDay.get(d)?.status ?? (d < today ? "missed" : "upcoming");
@@ -71,7 +72,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 })}
               </ol>
               {tasks?.filter((k) => k.app_id === t.app_id && k.day_number === today).map((k) => <p key={k.day_number}><b>{L("Today’s task")}:</b> {k.instruction}</p>)}
-              {rejected.map((c: any) => <form key={c.id} action={dispute} className="space-y-1"><p>Day {c.day_number} rejected: {c.reject_reason || "no reason given"}</p><input type="hidden" name="checkin_id" value={c.id} /><input name="message" required className="input" placeholder="Why should it be checked again?" /><button className="underline">Request re-check</button></form>)}
+              {rejected.map((c: any) => <form key={c.id} action={dispute} className="space-y-1"><p>Day {c.day_number} rejected: {c.reject_reason || "no reason given"}</p><input type="hidden" name="checkin_id" value={c.id} /><input name="message" required className="input" placeholder="Why should it be checked again?" /><LoadingButton className="underline" pendingText={L("Sending…")}>Request re-check</LoadingButton></form>)}
               {t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length >= 7 && <p className="font-semibold">Badge: Halfway hero</p>}
               {todo.length ? <Upload key={todo[0]} testerId={t.id} day={todo[0]} lang={lang} question={tasks?.find((k) => k.app_id === t.app_id && k.day_number === todo[0])?.question ?? ""} /> : <p>{L("Nothing to upload right now.")}</p>}
               <p className="break-all">{L("Your referral link")}: https://{host}/dashboard?ref={t.id}</p>
@@ -83,7 +84,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <select name="type" className="input"><option value="feedback">Feedback</option><option value="bug">Bug</option><option value="crash">Crash</option></select>
                 <textarea name="message" required maxLength={1000} className="input" placeholder={L("What did you notice?")} />
                 <label className="flex gap-2"><input type="checkbox" name="anonymous" />Hide my name</label>
-                <button className="btn">{L("Send feedback")}</button>
+                <LoadingButton className="btn" pendingText={L("Sending…")}>{L("Send feedback")}</LoadingButton>
               </form>
             </>}
           </section>
@@ -106,12 +107,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="text-sm">Reward ৳{a.reward_bdt} for {a.required_days} days of testing. {a.grace_days} grace day(s); {a.miss_limit} missed days in a row can remove you. Screenshots are kept up to {a.retention_days} days. {a.rules}</p>
             <label className="flex gap-2"><input type="checkbox" name="consent" required />I accept these terms</label>
             <label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" />If paid, show my masked name, app, amount and paid date on Orbit’s public paid list</label>
-            <button className="btn">{L("Send application")}</button>
+            <LoadingButton className="btn" pendingText={L("Applying…")}>{L("Send application")}</LoadingButton>
           </form>
         </details>
       ))}
       {!mine?.length && !open.length && <p>No tests are open right now.</p>}
-      <form action="/auth/signout" method="post"><button className="underline">{L("Log out")}</button></form>
+      <form action="/auth/signout" method="post"><LoadingButton className="underline" pendingText={L("Signing out…")}>{L("Log out")}</LoadingButton></form>
     </main>
   );
 }

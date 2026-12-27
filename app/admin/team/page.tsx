@@ -5,6 +5,7 @@ import { saveAdmin } from "../extra";
 import { cookies } from "next/headers";
 import { tr } from "@/lib/lang";
 import { primaryAdminEmail } from "@/lib/admin-identity";
+import LoadingButton from "../../LoadingButton";
 
 const perms = ["approve_testers", "verify_checkins", "announcements", "mark_paid", "ban", "manage_apps", "danger_zone"];
 
@@ -33,7 +34,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
           <fieldset className="space-y-2"><legend className="mb-2 font-semibold">{L("Permissions")}</legend>{perms.map((p) => <label key={p} className="check-row"><input type="checkbox" name="perm" value={p} defaultChecked={!!a.permissions[p]} />{L(p.replaceAll("_", " "))}</label>)}</fieldset>
           <fieldset className="space-y-2"><legend className="mb-2 font-semibold">{L("App access")}</legend><p className="text-sm text-slate-600 dark:text-slate-300">{L("Select at least one app. No selection gives no app access.")}</p>{apps?.map((x) => <label key={x.id} className="check-row"><input type="checkbox" name="apps" value={x.id} defaultChecked={a.app_ids?.includes(x.id)} />{x.name}</label>)}</fieldset>
           <label className="check-row"><input type="checkbox" name="active" defaultChecked={a.is_active} />{L("Active")}</label>
-          <button className="btn">{L("Save admin")}</button>
+          <LoadingButton className="btn" pendingText={L("Saving…")}>{L("Save admin")}</LoadingButton>
         </form>
       ))}
       </section>

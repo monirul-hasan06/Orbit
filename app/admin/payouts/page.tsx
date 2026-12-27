@@ -3,6 +3,7 @@ import { access } from "@/lib/guard";
 import { cancelBulkPayout, confirmBulkPayout } from "../payouts";
 import { cookies } from "next/headers";
 import { tr } from "@/lib/lang";
+import LoadingButton from "../../LoadingButton";
 
 export default async function PayoutReview({ searchParams }: { searchParams: Promise<{ app?: string; ids?: string; msg?: string }> }) {
   const { app: appId = "", ids: rawIds = "", msg } = await searchParams;
@@ -24,7 +25,7 @@ export default async function PayoutReview({ searchParams }: { searchParams: Pro
       <input type="hidden" name="app_id" value={appId} /><input type="hidden" name="ids" value={data.map((t) => t.id).join(",")} />
       <input name="trx" required maxLength={100} className="input" placeholder={L("Shared batch transaction reference")} />
       <label className="flex gap-2"><input type="checkbox" name="confirm" required />{L("I sent these payments and want to mark them paid.")}</label>
-      <button className="btn">{L("Confirm and mark paid")}</button>
+      <LoadingButton className="btn" pendingText={L("Confirming…")}>{L("Confirm and mark paid")}</LoadingButton>
     </form>}
     {!!data?.length && <form action={cancelBulkPayout}><input type="hidden" name="app_id" value={appId} /><input type="hidden" name="ids" value={data.map((t) => t.id).join(",")} /><button className="underline">Cancel payout and unlock numbers</button></form>}
   </main>;

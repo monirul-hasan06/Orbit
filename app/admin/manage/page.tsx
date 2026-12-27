@@ -2,7 +2,8 @@ import Link from "next/link";
 import { access } from "@/lib/guard";
 import { announce } from "../extra";
 import { resolveDispute } from "../../batch";
-import { manage } from "./actions";
+import { deleteApp, manage } from "./actions";
+import LoadingButton from "../../LoadingButton";
 import { updateApp } from "../actions";
 import { updateAnnouncement, deleteAnnouncement, saveTemplate, deleteTemplate, sendTemplate } from "../extra";
 import { bulkTrash } from "../../batch";
@@ -33,19 +34,19 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
           <label>{L("Consecutive missed-day limit")}<input name="miss_limit" type="number" min="1" defaultValue={app.miss_limit} className="input" /></label><label>{L("Screenshot retention days")}<input name="retention_days" type="number" min="1" defaultValue={app.retention_days} className="input" /></label>
           <label className="md:col-span-2">{L("Rules")}<textarea name="rules" defaultValue={app.rules ?? ""} className="input" /></label>
           <label className="flex gap-2"><input type="checkbox" name="show_paid_list" defaultChecked={app.show_paid_list} />{L("Show opted-in payment confirmations publicly")}</label>
-          <button className="btn md:col-span-2">{L("Save settings")}</button>
+          <LoadingButton className="btn md:col-span-2" pendingText={L("Saving…")}>{L("Save settings")}</LoadingButton>
         </form>
       </details>}
       {can("manage_apps", id) && <form action={manage} className="space-y-2">{hidden("task")}
-        <input name="day" type="number" min="1" placeholder={L("Day")} className="input" /><input name="task" placeholder={L("Task for that day")} className="input" /><input name="question" placeholder={L("Quiz question (optional)")} className="input" /><input name="answer" placeholder={L("Correct answer")} className="input" /><button className="btn">{L("Save task")}</button></form>
+        <input name="day" type="number" min="1" placeholder={L("Day")} className="input" /><input name="task" placeholder={L("Task for that day")} className="input" /><input name="question" placeholder={L("Quiz question (optional)")} className="input" /><input name="answer" placeholder={L("Correct answer")} className="input" /><LoadingButton pendingText={L("Saving…")}>{L("Save task")}</LoadingButton></form>
       }
       {can("announcements", id) && <form action={announce} className="space-y-2"><input type="hidden" name="app_id" value={id} />
-        <input name="title" required placeholder={L("Announcement title")} className="input" /><textarea name="body" required placeholder={L("Message")} className="input" /><input name="day" type="number" min="1" placeholder={L("Show from day (optional)")} className="input" /><button className="btn">{L("Post announcement")}</button></form>
+        <input name="title" required placeholder={L("Announcement title")} className="input" /><textarea name="body" required placeholder={L("Message")} className="input" /><input name="day" type="number" min="1" placeholder={L("Show from day (optional)")} className="input" /><LoadingButton pendingText={L("Posting…")}>{L("Post announcement")}</LoadingButton></form>
       }
-      {can("announcements", id) && <section className="space-y-2"><h2 className="font-bold">{L("Announcements")}</h2>{app.announcements.map((n: any) => <form key={n.id} action={updateAnnouncement} className="grid gap-2 rounded border p-2"><input type="hidden" name="app_id" value={id} /><input type="hidden" name="id" value={n.id} /><input name="title" defaultValue={n.title} className="input" /><textarea name="body" defaultValue={n.body} className="input" /><input name="day" type="number" min="1" defaultValue={n.scheduled_day ?? ""} className="input" /><div className="flex gap-3"><button className="underline">{L("Save announcement")}</button><button formAction={deleteAnnouncement} className="text-red-700 underline">{L("Delete")}</button></div></form>)}</section>}
+      {can("announcements", id) && <section className="space-y-2"><h2 className="font-bold">{L("Announcements")}</h2>{app.announcements.map((n: any) => <form key={n.id} action={updateAnnouncement} className="grid gap-2 rounded border p-2"><input type="hidden" name="app_id" value={id} /><input type="hidden" name="id" value={n.id} /><input name="title" defaultValue={n.title} className="input" /><textarea name="body" defaultValue={n.body} className="input" /><input name="day" type="number" min="1" defaultValue={n.scheduled_day ?? ""} className="input" /><div className="flex gap-3"><LoadingButton className="underline" pendingText={L("Saving…")}>{L("Save announcement")}</LoadingButton><LoadingButton formAction={deleteAnnouncement} className="text-red-700 underline" pendingText={L("Deleting…")}>{L("Delete")}</LoadingButton></div></form>)}</section>}
       {can("announcements", id) && <section className="space-y-2 rounded border p-3"><h2 className="font-bold">Message templates</h2><p>Use <code>{"{{name}}"}</code> to insert the tester’s first and last name.</p>
-        {app.message_templates.map((t: any) => <form key={t.id} action={saveTemplate} className="grid gap-2 border-t py-2"><input type="hidden" name="app_id" value={id} /><input type="hidden" name="id" value={t.id} /><input name="name" defaultValue={t.name} className="input" /><input name="subject" defaultValue={t.subject} className="input" /><textarea name="body" defaultValue={t.body} className="input" /><div className="flex gap-3"><button className="underline">Save template</button><button formAction={deleteTemplate} className="text-red-700 underline">Delete</button></div></form>)}
-        <form action={saveTemplate} className="grid gap-2 border-t py-2"><input type="hidden" name="app_id" value={id} /><input name="name" required placeholder="Template name" className="input" /><input name="subject" required placeholder="Email subject" className="input" /><textarea name="body" required placeholder="Email body" className="input" /><button className="btn">Add template</button></form>
+        {app.message_templates.map((t: any) => <form key={t.id} action={saveTemplate} className="grid gap-2 border-t py-2"><input type="hidden" name="app_id" value={id} /><input type="hidden" name="id" value={t.id} /><input name="name" defaultValue={t.name} className="input" /><input name="subject" defaultValue={t.subject} className="input" /><textarea name="body" defaultValue={t.body} className="input" /><div className="flex gap-3"><LoadingButton className="underline" pendingText={L("Saving…")}>Save template</LoadingButton><LoadingButton formAction={deleteTemplate} className="text-red-700 underline" pendingText={L("Deleting…")}>Delete</LoadingButton></div></form>)}
+        <form action={saveTemplate} className="grid gap-2 border-t py-2"><input type="hidden" name="app_id" value={id} /><input name="name" required placeholder="Template name" className="input" /><input name="subject" required placeholder="Email subject" className="input" /><textarea name="body" required placeholder="Email body" className="input" /><LoadingButton pendingText={L("Saving…")}>Add template</LoadingButton></form>
         {app.message_templates.map((t: any) => <form key={`send-${t.id}`} action={sendTemplate} className="space-y-2 border-t py-2"><input type="hidden" name="app_id" value={id} /><input type="hidden" name="template_id" value={t.id} /><p>{L("Send template to selected active testers")}: {t.name}</p><div className="grid gap-1 sm:grid-cols-2">{app.testers.filter((x: any) => !x.trashed_at && ["approved", "completed"].includes(x.status)).map((x: any) => <label key={x.id} className="flex gap-2"><input type="checkbox" name="tester_ids" value={x.id} />{x.full_name}</label>)}</div><button className="underline">{L("Send")}</button></form>)}
       </section>}
       {can("verify_checkins", id) && <><h2 className="font-bold">{L("Re-check requests")}</h2>
@@ -61,6 +62,16 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
         <h2 className="font-bold text-red-600">Danger zone (permanent)</h2>
         <a className="btn block text-center" href={`/api/export?app=${id}`}>Download summary</a>
         {[["clear", "Clear all screenshots"], ["purge", "Purge project users"]].map(([a, label]) => <form key={a} action={manage} className="space-y-2">{hidden(a)}<input name="slug" required placeholder={`Type ${app.slug}`} className="input" /><button className="w-full rounded-lg bg-red-700 py-3 font-semibold text-white">{label}</button></form>)}
+        <section className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
+          <h3 className="font-bold text-red-800 dark:text-red-200">{L("Delete this app permanently")}</h3>
+          <p className="text-sm">{L("This removes the app, tester records, related feedback, and screenshots. Download the summary first. Tester accounts used by another app are kept.")}</p>
+          <form action={deleteApp} className="space-y-2">
+            <input type="hidden" name="app_id" value={id} />
+            <label className="field-label">{L("Type the app slug to confirm")}<input name="slug" required autoComplete="off" className="input" placeholder={app.slug} /></label>
+            <label className="check-row"><input name="confirm" type="checkbox" required />{L("I understand this permanently deletes this app and its data.")}</label>
+            <LoadingButton className="btn w-full bg-red-700 hover:bg-red-800 dark:bg-red-700" pendingText={L("Deleting app…")}>{L("Delete app permanently")}</LoadingButton>
+          </form>
+        </section>
       </>}
     </main>
   );
