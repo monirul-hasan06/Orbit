@@ -15,7 +15,8 @@ export default function Login() {
   async function run(mode: "in" | "up" | "reset" | "google") {
     setBusy(true); setMsg("");
     const auth = browserClient().auth;
-    const callback = `${location.origin}/auth/callback`;
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || location.origin;
+    const callback = `${siteUrl}/auth/callback`;
     const { error } =
       mode === "in" ? await auth.signInWithPassword({ email, password })
       : mode === "up" ? await auth.signUp({ email, password, options: { emailRedirectTo: callback } })
