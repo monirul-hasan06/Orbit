@@ -1,0 +1,8 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{color-scheme:light dark}
+body{@apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen}
+@layer components{
+.wrap{@apply mx-auto max-w-md px-5 py-10 space-y-4}
+.input{@apply w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-3}
+.btn{@apply w-full rounded-lg bg-teal-700 px-4 py-3 font-semibold text-white disabled:opacity-50}
+}
