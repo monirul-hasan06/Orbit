@@ -18,7 +18,15 @@ export default function Login() {
       : mode === "reset" ? await auth.resetPasswordForEmail(email, { redirectTo: `${callback}?next=/reset` })
       : await auth.signInWithOAuth({ provider: "google", options: { redirectTo: callback } });
     setBusy(false);
-    if (error) setMsg(error.message);
+    if (error) {
+      const googleProviderDisabled =
+        mode === "google" && error.message.toLowerCase().includes("provider is not enabled");
+      setMsg(
+        googleProviderDisabled
+          ? "Google sign-in is not enabled for this Supabase project. Enable Google under Authentication > Sign In / Providers and add your OAuth client ID and secret."
+          : error.message,
+      );
+    }
     else if (mode === "in") location.href = "/dashboard";
     else if (mode !== "google") setMsg("Check your email for the link.");
   }

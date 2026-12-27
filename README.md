@@ -5,7 +5,7 @@ Added: rules page, opt-in confirmation, announcements, ban and blacklist, search
 ## Setup
 1. Create a Supabase project. In SQL Editor run `supabase/schema.sql` once.
 2. Authentication: keep **Confirm email ON** (admin access depends on it). Set Site URL to `http://localhost:3000` and add redirect URL `http://localhost:3000/**` (add your live domain later).
-3. For Google login, enable the Google provider with your OAuth client ID and secret.
+3. For Google login, open Authentication > Sign In / Providers in Supabase and enable Google with your Google OAuth client ID and secret. In Google Cloud, add `https://<your-project-ref>.supabase.co/auth/v1/callback` as an authorized redirect URI for that OAuth client. If login reports `Unsupported provider: provider is not enabled`, Google is not enabled for the Supabase project.
 4. Create your admin user under Authentication > Users (auto confirm), with a new strong password.
 5. Copy `.env.example` to `.env.local` and fill it in. `ADMIN_EMAILS` is your admin email. Never share the service role key.
 6. `npm install`, then `npm run dev`.
