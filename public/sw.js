@@ -1,6 +1,6 @@
-const CACHE_NAME = "orbit-static-v1";
+const CACHE_NAME = "orbit-static-v2";
 const OFFLINE_URL = "/offline.html";
-const STATIC_PATHS = ["/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const STATIC_PATHS = ["/orbit-logo.png", "/favicon-48.png", "/icon-192.png", "/icon-512.png", "/icon-512-maskable.png", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, ...STATIC_PATHS])));

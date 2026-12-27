@@ -39,7 +39,6 @@ export default function Login() {
   return (
     <main className="wrap max-w-md pt-16">
       <section className="panel space-y-3">
-      <p className="eyebrow">Orbit</p>
       <h1 className="text-2xl font-bold">{L("Log in")}</h1>
       <p className="text-sm text-slate-600 dark:text-slate-300">{L("Sign in to manage your tests or continue your tester application.")}</p>
       <label className="field-label">{L("Email")}<input className="input" type="email" placeholder={L("Email")} value={email} onChange={(e) => setEmail(e.target.value)} /></label>

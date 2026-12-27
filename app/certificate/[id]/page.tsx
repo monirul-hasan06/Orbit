@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { adminClient, requireUser } from "@/lib/server";
 import { cookies } from "next/headers";
 import { tr } from "@/lib/lang";
+import OrbitLogo from "@/app/OrbitLogo";
 
 export default async function Certificate({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -12,7 +13,7 @@ export default async function Certificate({ params }: { params: Promise<{ id: st
   const app = t.apps as unknown as { name: string; required_days: number };
   return (
     <main className="mx-auto my-10 max-w-xl space-y-4 border-4 border-teal-700 p-10 text-center">
-      <p className="font-bold text-teal-700">Orbit</p>
+      <OrbitLogo size="large" href={null} className="mx-auto justify-center" />
       <h1 className="text-3xl font-bold">{L("Verified beta tester")}</h1>
       <p className="text-2xl">{t.full_name}</p>
       <p>{L("completed")} {app.required_days} {L("days of testing for")} {app.name}.</p>

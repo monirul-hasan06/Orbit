@@ -13,7 +13,6 @@ export default async function PaidTesters() {
     .eq("status", "completed").eq("payment_status", "paid").eq("public_paid_opt_in", true)
     .eq("apps.show_paid_list", true).is("trashed_at", null).order("paid_at", { ascending: false }).limit(200);
   return <main className="wrap space-y-4">
-    <a href="/" className="underline">Orbit</a>
     <h1 className="text-2xl font-bold">{L("Paid testers")}</h1>
     <p>{L("Testers listed here chose to share a masked name and payment confirmation. Contact and payment details are never shown.")}</p>
     {!data?.length && <p>{L("No public payment confirmations yet.")}</p>}

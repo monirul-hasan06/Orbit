@@ -30,7 +30,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="wrap">
       <header className="panel flex flex-wrap items-center justify-between gap-4">
-        <div><p className="eyebrow">Orbit</p><h1 className="text-2xl font-bold">{L("Admin")}</h1></div>
+        <div><h1 className="text-2xl font-bold">{L("Admin")}</h1></div>
         <form action="/auth/signout" method="post"><LoadingButton className="btn" pendingText={L("Signing out…")}>{L("Log out")}</LoadingButton></form>
       </header>
       <Onboarding role="admin" />

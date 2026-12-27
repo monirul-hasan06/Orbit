@@ -18,6 +18,7 @@ Google login is optional. Enable Google under Supabase Authentication > Sign In 
 Orbit includes a web app manifest, install icons, a service worker, and an install control. Serve it over HTTPS in production (localhost is supported for development). On supported browsers, select **Install Orbit** and accept the browser prompt. On iPhone or iPad, open Orbit in Safari, select Share, then Add to Home Screen.
 
 Offline support is intentionally limited to the offline help page and static app assets. Dashboard, admin, authentication, API responses, screenshots, and account data are never cached for offline use.
+Optional Resend messages include Orbit branding and load the logo from the public URL configured in `NEXT_PUBLIC_SITE_URL`; the text-only email body remains available when remote images are blocked.
 
 ## Deploy to Vercel
 

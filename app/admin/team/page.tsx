@@ -21,7 +21,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
     <main className="wrap max-w-5xl">
       <Link href="/admin" className="text-sm font-semibold text-teal-800 underline dark:text-teal-300">{L("Back to admin")}</Link>
       <header className="panel">
-        <p className="eyebrow">Orbit · {L("Access control")}</p>
+        <p className="eyebrow">{L("Access control")}</p>
         <h1 className="text-3xl font-bold">{L("Co-admins")}</h1>
         <p className="mt-2 text-slate-600 dark:text-slate-300">{L("Only the primary admin can manage co-admins. Each co-admin needs an Orbit account with the same email, and receives only the permissions and app access selected here.")}</p>
         <p className="mt-3 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-950 dark:bg-teal-950 dark:text-teal-100"><b>{L("Primary admin")}</b>: {primary} <span className="ml-1">· {L("Full access; managed by deployment settings")}</span></p>
