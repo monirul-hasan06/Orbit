@@ -18,7 +18,7 @@ export default async function PayoutReview({ searchParams }: { searchParams: Pro
   return <main className="wrap space-y-3">
     <a href="/admin" className="underline">{L("Back to admin")}</a>
     <h1 className="text-2xl font-bold">{L("Review payout")} · {app?.name ?? "App"}</h1>
-    {msg && <p role="status">{msg}</p>}
+    {msg && <p role="status">{L(msg)}</p>}
     <p>{data?.length ?? 0} {L("tester(s), total")} ৳{total}. {L("This action records an external payment; it does not send money.")}</p>
     <ul className="list-disc pl-5">{data?.map((t) => <li key={t.id}>{t.full_name} · {t.payment_method} {t.payment_number} · ৳{(app?.reward_bdt ?? 0) + t.bonus_bdt}</li>)}</ul>
     {!!data?.length && <form action={confirmBulkPayout} className="space-y-2 rounded border p-3">
@@ -27,6 +27,6 @@ export default async function PayoutReview({ searchParams }: { searchParams: Pro
       <label className="flex gap-2"><input type="checkbox" name="confirm" required />{L("I sent these payments and want to mark them paid.")}</label>
       <LoadingButton className="btn" pendingText={L("Confirming…")}>{L("Confirm and mark paid")}</LoadingButton>
     </form>}
-    {!!data?.length && <form action={cancelBulkPayout}><input type="hidden" name="app_id" value={appId} /><input type="hidden" name="ids" value={data.map((t) => t.id).join(",")} /><button className="underline">Cancel payout and unlock numbers</button></form>}
+    {!!data?.length && <form action={cancelBulkPayout}><input type="hidden" name="app_id" value={appId} /><input type="hidden" name="ids" value={data.map((t) => t.id).join(",")} /><button className="underline">{L("Cancel payout and unlock numbers")}</button></form>}
   </main>;
 }

@@ -26,7 +26,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
         <p className="mt-2 text-slate-600 dark:text-slate-300">{L("Only the primary admin can manage co-admins. Each co-admin needs an Orbit account with the same email, and receives only the permissions and app access selected here.")}</p>
         <p className="mt-3 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-950 dark:bg-teal-950 dark:text-teal-100"><b>{L("Primary admin")}</b>: {primary} <span className="ml-1">· {L("Full access; managed by deployment settings")}</span></p>
       </header>
-      {msg && <p role="status" className="notice">{msg.slice(0, 80)}</p>}
+      {msg && <p role="status" className="notice">{L(msg.slice(0, 80))}</p>}
       <section className="grid gap-4 lg:grid-cols-2">
       {[...(admins ?? []).filter((a: any) => a.email !== primary), { email: "", permissions: {}, app_ids: null, is_active: true }].map((a: any) => (
         <form key={a.email || "new"} action={saveAdmin} className="panel space-y-3">

@@ -28,12 +28,12 @@ export default function Login() {
         mode === "google" && error.message.toLowerCase().includes("provider is not enabled");
       setMsg(
         googleProviderDisabled
-          ? "Google sign-in is not enabled for this Supabase project. Enable Google under Authentication > Sign In / Providers and add your OAuth client ID and secret."
+          ? L("Google sign-in is not enabled for this Supabase project. Enable Google under Authentication > Sign In / Providers and add your OAuth client ID and secret.")
           : error.message,
       );
     }
     else if (mode === "in") location.href = "/auth/landing";
-    else if (mode !== "google") setMsg("Check your email for the link.");
+    else if (mode !== "google") setMsg(L("Check your email for the link."));
   }
 
   return (

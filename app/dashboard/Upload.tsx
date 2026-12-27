@@ -39,7 +39,7 @@ export default function Upload({ testerId, day, lang, question }: { testerId: st
   async function pick(file?: File) {
     if (!file) return;
     try { const b = await compress(file); setBlob(b); setUrl(URL.createObjectURL(b)); setMsg(""); }
-    catch { setMsg("Could not read this image."); }
+    catch { setMsg(L("Could not read this image.")); }
   }
   async function cover(e: React.MouseEvent<HTMLImageElement>) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -59,9 +59,9 @@ export default function Upload({ testerId, day, lang, question }: { testerId: st
     f.set("tester_id", testerId); f.set("day", String(day)); f.set("note", note); f.set("answer", answer);
     try {
       const res = await fetch("/api/checkins", { method: "POST", body: f });
-      if (res.ok) { try { localStorage.removeItem(`note-${testerId}`); } catch {} setMsg("Submitted."); router.refresh(); }
-      else setMsg((await res.json()).error);
-    } catch { setMsg("No connection. Try again."); }
+      if (res.ok) { try { localStorage.removeItem(`note-${testerId}`); } catch {} setMsg(L("Submitted.")); router.refresh(); }
+      else setMsg(L((await res.json()).error));
+    } catch { setMsg(L("No connection. Try again.")); }
     setBusy(false);
   }
 
@@ -72,7 +72,7 @@ export default function Upload({ testerId, day, lang, question }: { testerId: st
         <label key={label} className="flex gap-2"><input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} />{L(label)}</label>
       ))}
       <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} />
-      {url && <><img src={url} onClick={cover} alt="Preview of your screenshot" className="max-h-96 rounded-lg" /><p className="text-sm">{L("Tap anything private to cover it. Choose the image again to undo.")}</p></>}
+      {url && <><img src={url} onClick={cover} alt={L("Preview of your screenshot")} className="max-h-96 rounded-lg" /><p className="text-sm">{L("Tap anything private to cover it. Choose the image again to undo.")}</p></>}
       <input className="input" placeholder={L("Short note (optional)")} value={note} onChange={(e) => { setNote(e.target.value); try { localStorage.setItem(`note-${testerId}`, e.target.value); } catch {} }} />
       {question && <label className="block">{question}<input className="input" value={answer} onChange={(e) => setAnswer(e.target.value)} /></label>}
       <button className="btn" disabled={busy || !blob || !checks.every(Boolean)} onClick={send}>{L("Submit screenshot")}</button>

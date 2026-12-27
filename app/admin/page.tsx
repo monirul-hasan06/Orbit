@@ -36,7 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <Onboarding role="admin" />
       <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
       <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
-      {msg && <p role="status" className="font-semibold">{msg.slice(0, 120)}</p>}
+      {msg && <p role="status" className="font-semibold">{L(msg.slice(0, 120))}</p>}
       {isSuper && <Link href="/admin/team" className="block underline">{L("Co-admins")}</Link>}
       <form className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder={L("Search name, Gmail or number")} className="rounded border bg-transparent px-2 py-1" />
         <select name="status" defaultValue={status} className="rounded border bg-transparent">{["", "pending", "waitlisted", "approved", "completed", "declined", "banned", "withdrawn", "removed"].map((s) => <option key={s} value={s}>{L(s || "all")}</option>)}</select>
