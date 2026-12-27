@@ -14,11 +14,7 @@ export async function manage(f: FormData) {
   if (action === "task") {
     const day = Number(f.get("day")), instruction = String(f.get("task") ?? "").trim().slice(0, 300);
     if (!Number.isInteger(day) || day < 1 || !instruction) back("Enter a day and a task.");
-<<<<<<< HEAD
     const { error } = await db.from("daily_tasks").upsert({ app_id: id, day_number: day, instruction, question: String(f.get("question") ?? "").trim() || null, answer: String(f.get("answer") ?? "").trim() || null });
-=======
-    const { error } = await db.from("daily_tasks").upsert({ app_id: id, day_number: day, instruction });
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
     back(error ? "Could not save." : "Task saved.");
   }
   if (action === "trash" || action === "restore") {

@@ -1,12 +1,6 @@
-<<<<<<< HEAD
 # Orbit
 Included: tester side, admin apps, approvals, screenshot review, excused and grace days, completion, payment, Gmail list.
 Added: rules page, opt-in confirmation, announcements, ban and blacklist, search and filter, payout totals and CSV, co-admins. Updating an existing database: run `supabase/phase2.sql` once. Also added: withdraw, re-check requests, bulk approve, clone, archive, trusted and milestone badges, install to home screen. Final update: run `supabase/final.sql` once on an existing database. Added Bangla for the tester dashboard, referral, leaderboard, daily quiz, device and source summary, saved note draft, maintenance notice. Not built: Bangla for admin and other pages, side-by-side comparison, late-pattern and risk flags, onboarding tour, quiet hours, auto retention cleanup, automatic backups, bulk pay and delete, message templates, two-step payout lock.
-=======
-# Tester Portal (Phase 1, part 4)
-Included: tester side, admin apps, approvals, screenshot review, excused and grace days, completion, payment, Gmail list.
-Still missing: Play opt-in confirmation box, FAQ and privacy pages, Bangla toggle, and all Phase 2 and 3 features.
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
 
 ## Setup
 1. Create a Supabase project. In SQL Editor run `supabase/schema.sql` once.

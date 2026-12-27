@@ -14,15 +14,9 @@ export async function middleware(req: NextRequest) {
     },
   });
   await supabase.auth.getUser();
-<<<<<<< HEAD
   const q = req.nextUrl.searchParams;
   const source = q.get("ref") ? `ref:${q.get("ref")}` : q.get("src");
   if (source) res.cookies.set("source", source.slice(0, 80), { maxAge: 604800, sameSite: "lax" });
   return res;
 }
 export const config = { matcher: ["/dashboard/:path*", "/admin/:path*", "/reset", "/api/checkins", "/api/export", "/api/payouts"] };
-=======
-  return res;
-}
-export const config = { matcher: ["/dashboard/:path*", "/admin/:path*", "/reset", "/api/checkins", "/api/export"] };
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea

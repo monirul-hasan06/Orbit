@@ -3,7 +3,4 @@ node_modules
 .env*.local
 .env
 *.tsbuildinfo
-<<<<<<< HEAD
-=======
 .env.local
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
