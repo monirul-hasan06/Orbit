@@ -1,10 +1,7 @@
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { adminClient, serverClient } from "@/lib/server";
-<<<<<<< HEAD
-import { telegram } from "@/lib/notify";
-=======
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
 import { dayNumber, dhakaDate } from "@/lib/time";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -31,11 +28,7 @@ export async function POST(req: Request) {
   if (!redo && (old || day !== today || day > app.required_days + t.grace_used)) return fail("This day is closed or already submitted.");
   if (!app.is_active) return fail("This test is paused.");
 
-<<<<<<< HEAD
-  const { data: quiz } = await db.from("daily_tasks").select("answer").eq("app_id", t.app_id).eq("day_number", day).maybeSingle();
-  if (quiz?.answer && String(f.get("answer") ?? "").trim().toLowerCase() !== quiz.answer.trim().toLowerCase()) return fail("Wrong quiz answer. Check the app and try again.");
-=======
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
   const hash = createHash("sha256").update(bytes).digest("hex");
   const path = `${t.app_id}/${t.id}/${day}-${Date.now()}.webp`;
   const store = db.storage.from("screenshots");
@@ -47,10 +40,6 @@ export async function POST(req: Request) {
     : await db.from("checkins").insert({ ...values, tester_id: t.id, app_id: t.app_id, day_number: day, checkin_date: dhakaDate() });
   if (error) { await store.remove([path]); return fail("Could not save. Try again.", 500); }
   if (old?.proof_path) await store.remove([old.proof_path]);
-<<<<<<< HEAD
-  const same = await db.from("checkins").select("id", { count: "exact", head: true }).eq("proof_hash", hash);
-  if ((same.count ?? 0) > 1) await telegram("Orbit: duplicate screenshot submitted");
-=======
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
   return NextResponse.json({ ok: true });
 }

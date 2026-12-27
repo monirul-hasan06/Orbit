@@ -1,9 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-<<<<<<< HEAD
-import { telegram } from "@/lib/notify";
-=======
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
 import { adminClient, requireUser } from "@/lib/server";
 
 const text = (f: FormData, k: string, max = 100) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -26,15 +23,9 @@ export async function apply(f: FormData) {
     phone_model: text(f, "phone"), android_version: text(f, "android", 20),
     payment_method: text(f, "method") === "nagad" ? "nagad" : "bkash", payment_number: phone,
     status: (count ?? 0) >= app!.max_testers ? "waitlisted" : "pending",
-<<<<<<< HEAD
-    source_tag: text(f, "source", 80) || null,
     consented_at: new Date().toISOString(),
   });
-  if (!error) await telegram("Orbit: new tester application");
-=======
-    consented_at: new Date().toISOString(),
-  });
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
   back(error ? (error.code === "23505" ? "You have already applied with this account or Gmail." : "Could not apply. Try again.") : "Application sent.");
 }
 
@@ -46,9 +37,6 @@ export async function sendFeedback(f: FormData) {
   if (!t || !message) back("Write a message first.");
   const type = ["bug", "crash"].includes(text(f, "type")) ? text(f, "type") : "feedback";
   const { error } = await db.from("feedback").insert({ tester_id: t!.id, app_id: t!.app_id, type, message, anonymous: !!f.get("anonymous") });
-<<<<<<< HEAD
-  if (!error && type !== "feedback") await telegram(`Orbit ${type} report: ${message.slice(0, 200)}`);
-=======
->>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
+
   back(error ? "Could not send. Try again." : "Feedback sent.");
 }
