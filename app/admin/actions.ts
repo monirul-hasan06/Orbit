@@ -1,7 +1,10 @@
 "use server";
 import { redirect } from "next/navigation";
 import { access } from "@/lib/guard";
+<<<<<<< HEAD
 import { email } from "@/lib/notify";
+=======
+>>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
 import { dayNumber, dhakaDate } from "@/lib/time";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
@@ -65,22 +68,33 @@ export async function testerAction(f: FormData) {
   }
   if (!patch) back("That action is not allowed now.");
   const { error } = await db.from("testers").update(patch!).eq("id", t.id).eq("status", t.status).eq("payment_status", t.payment_status);
+<<<<<<< HEAD
   if (!error) {
     await log(t.app_id, action, t.id);
     const note = action === "approve" ? "You are approved. Open your Orbit dashboard to start." : action === "decline" ? `Your application was not accepted. ${str(f, "reason")} It will be deleted after 24 hours.` : action === "pay" ? `Payment sent. Transaction ID: ${str(f, "trx")}` : "";
     if (note) await email(t.email, "Orbit update", note);
   }
+=======
+  if (!error) await log(t.app_id, action, t.id);
+>>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
   back(error ? "Could not save." : "Saved.");
 }
 
 export async function review(id: string, status: "verified" | "rejected", reason: string) {
   const { db, can, log } = await access();
+<<<<<<< HEAD
   const { data: c } = await db.from("checkins").select("app_id,day_number,testers(email)").eq("id", id).single();
+=======
+  const { data: c } = await db.from("checkins").select("app_id").eq("id", id).single();
+>>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
   if (!c || !can("verify_checkins", c.app_id) || !["verified", "rejected"].includes(status)) return "No permission.";
   const { error } = await db.from("checkins").update({ status, reject_reason: status === "rejected" ? reason.slice(0, 200) : null }).eq("id", id).eq("status", "pending");
   if (error) return "Could not save.";
   await log(c.app_id, status, id);
+<<<<<<< HEAD
   const to = (c.testers as unknown as { email: string } | null)?.email;
   if (status === "rejected" && to) await email(to, "Orbit: screenshot rejected", `Day ${c.day_number} was rejected. ${reason.slice(0, 200)} Upload it again from your dashboard.`);
+=======
+>>>>>>> 5c093d3963145a57833f5f039ee2d6ce7c280bea
   return "";
 }
