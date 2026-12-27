@@ -1,0 +1,10 @@
+export default function Faq() {
+  const rows = [
+    ["How do I take part?", "Apply, wait for approval, open the Play opt-in link, stay opted in and submit a screenshot each day."],
+    ["When am I paid?", "After your required days are verified. Payment goes to your bKash or Nagad number."],
+    ["What if I miss a day?", "Each test shows its grace days and miss limit on the application form."],
+    ["What data is stored?", "Name, Gmail, phone details, payment number, screenshots and feedback. Hide notifications and private messages before uploading. Screenshots are removed after testing; ask the organiser to delete your data."],
+    ["Reviews", "You are paid for testing only, never for ratings or reviews."],
+  ];
+  return <main className="wrap"><h1 className="text-2xl font-bold">Rules and privacy</h1>{rows.map(([q, a]) => <section key={q}><h2 className="font-semibold">{q}</h2><p>{a}</p></section>)}</main>;
+}

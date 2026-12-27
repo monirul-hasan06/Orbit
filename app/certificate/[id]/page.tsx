@@ -1,0 +1,19 @@
+import { notFound } from "next/navigation";
+import { adminClient, requireUser } from "@/lib/server";
+
+export default async function Certificate({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const { data: t } = await adminClient().from("testers").select("full_name,apps(name,required_days)").eq("id", id).eq("user_id", user.id).eq("status", "completed").maybeSingle();
+  if (!t) notFound();
+  const app = t.apps as unknown as { name: string; required_days: number };
+  return (
+    <main className="mx-auto my-10 max-w-xl space-y-4 border-4 border-teal-700 p-10 text-center">
+      <p className="font-bold text-teal-700">Orbit</p>
+      <h1 className="text-3xl font-bold">Verified beta tester</h1>
+      <p className="text-2xl">{t.full_name}</p>
+      <p>completed {app.required_days} days of testing for {app.name}.</p>
+      <p className="text-sm print:hidden">Use your browser’s Print option to save this as a PDF.</p>
+    </main>
+  );
+}
