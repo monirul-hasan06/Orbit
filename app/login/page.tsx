@@ -43,10 +43,12 @@ export default function Login() {
       <p className="text-sm text-slate-600 dark:text-slate-300">{L("Sign in to manage your tests or continue your tester application.")}</p>
       <label className="field-label">{L("Email")}<input className="input" type="email" placeholder={L("Email")} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label className="field-label">{L("Password")}<input className="input" type="password" placeholder={L("Password")} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <button className="btn" disabled={busy} onClick={() => run("in")}>{L("Log in")}</button>
-      <button className="btn" disabled={busy} onClick={() => run("up")}>{L("Create account")}</button>
-      <button className="btn" disabled={busy} onClick={() => run("google")}>{L("Continue with Google")}</button>
-      <button className="underline text-sm" disabled={busy} onClick={() => run("reset")}>{L("Forgot password")}</button>
+      <div className="mt-5 flex flex-col gap-3">
+        <button className="btn w-full" disabled={busy} onClick={() => run("in")}>{L("Log in")}</button>
+        <button className="btn w-full" disabled={busy} onClick={() => run("up")}>{L("Create account")}</button>
+        <button className="btn w-full" disabled={busy} onClick={() => run("google")}>{L("Continue with Google")}</button>
+        <button className="mx-auto text-sm underline" disabled={busy} onClick={() => run("reset")}>{L("Forgot password")}</button>
+      </div>
       <p role="status">{msg}</p>
       </section>
     </main>
