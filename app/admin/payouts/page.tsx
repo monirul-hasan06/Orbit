@@ -11,16 +11,16 @@ export default async function PayoutReview({ searchParams }: { searchParams: Pro
   const { db, can } = await access();
   if (!can("mark_paid", appId)) redirect("/admin");
   const ids = rawIds.split(",").filter(Boolean).slice(0, 200);
-  const { data: app } = await db.from("apps").select("name,reward_bdt").eq("id", appId).maybeSingle();
-  const { data } = ids.length ? await db.from("testers").select("id,full_name,payment_method,payment_number,bonus_bdt")
+  const { data: app } = await db.from("apps").select("name").eq("id", appId).maybeSingle();
+  const { data } = ids.length ? await db.from("testers").select("id,full_name,payment_method,payment_number,reward_total_bdt,bonus_bdt")
     .eq("app_id", appId).eq("status", "completed").eq("payment_status", "processing").in("id", ids) : { data: [] };
-  const total = (data ?? []).reduce((sum, t) => sum + (app?.reward_bdt ?? 0) + t.bonus_bdt, 0);
+  const total = (data ?? []).reduce((sum, t) => sum + t.reward_total_bdt + t.bonus_bdt, 0);
   return <main className="wrap space-y-3">
     <a href="/admin" className="underline">{L("Back to admin")}</a>
     <h1 className="text-2xl font-bold">{L("Review payout")} · {app?.name ?? "App"}</h1>
     {msg && <p role="status">{L(msg)}</p>}
     <p>{data?.length ?? 0} {L("tester(s), total")} ৳{total}. {L("This action records an external payment; it does not send money.")}</p>
-    <ul className="list-disc pl-5">{data?.map((t) => <li key={t.id}>{t.full_name} · {t.payment_method} {t.payment_number} · ৳{(app?.reward_bdt ?? 0) + t.bonus_bdt}</li>)}</ul>
+    <ul className="list-disc pl-5">{data?.map((t) => <li key={t.id}>{t.full_name} · {t.payment_method} {t.payment_number} · ৳{t.reward_total_bdt + t.bonus_bdt}</li>)}</ul>
     {!!data?.length && <form action={confirmBulkPayout} className="space-y-2 rounded border p-3">
       <input type="hidden" name="app_id" value={appId} /><input type="hidden" name="ids" value={data.map((t) => t.id).join(",")} />
       <input name="trx" required maxLength={100} className="input" placeholder={L("Shared batch transaction reference")} />

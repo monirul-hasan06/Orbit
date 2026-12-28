@@ -9,7 +9,7 @@ export default async function PaidTesters() {
   const L = tr(lang);
   const db = adminClient();
   const { data } = await db.from("testers")
-    .select("full_name,bonus_bdt,paid_at,apps!inner(name,reward_bdt,show_paid_list)")
+    .select("full_name,reward_total_bdt,bonus_bdt,paid_at,apps!inner(name,show_paid_list)")
     .eq("status", "completed").eq("payment_status", "paid").eq("public_paid_opt_in", true)
     .eq("apps.show_paid_list", true).is("trashed_at", null).order("paid_at", { ascending: false }).limit(200);
   return <main className="wrap space-y-4">
@@ -17,9 +17,9 @@ export default async function PaidTesters() {
     <p>{L("Testers listed here chose to share a masked name and payment confirmation. Contact and payment details are never shown.")}</p>
     {!data?.length && <p>{L("No public payment confirmations yet.")}</p>}
     <ul className="space-y-2">{data?.map((row, i) => {
-      const app = row.apps as unknown as { name: string; reward_bdt: number };
+      const app = row.apps as unknown as { name: string };
       const first = row.full_name.trim().split(/\s+/)[0] ?? "Tester";
-      return <li key={`${row.paid_at}-${i}`} className="rounded border p-3">{first.slice(0, 1)}*** · {app.name} · ৳{app.reward_bdt + row.bonus_bdt} · {row.paid_at ? new Date(row.paid_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka" }) : L("Paid")}</li>;
+      return <li key={`${row.paid_at}-${i}`} className="rounded border p-3">{first.slice(0, 1)}*** · {app.name} · ৳{row.reward_total_bdt + row.bonus_bdt} · {row.paid_at ? new Date(row.paid_at).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka" }) : L("Paid")}</li>;
     })}</ul>
   </main>;
 }

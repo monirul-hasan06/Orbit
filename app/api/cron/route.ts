@@ -21,22 +21,37 @@ export async function GET(req: Request) {
   const db = adminClient();
   const now = new Date().toISOString();
   const week = new Date(Date.now() - 7 * 86400000).toISOString();
-  const { data: expired, error: expiredError } = await db.from("testers").select("id,app_id,user_id,status")
-    .or(`and(status.eq.declined,delete_after.lte."${now}"),trashed_at.lte."${week}"`).limit(50);
-  let deleted = 0, failed = expiredError ? 1 : 0, warned = 0, removed = 0, screenshots = 0;
+  const retryBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const [expiredDeclined, expiredTrash] = await Promise.all([
+    db.from("testers").select("id,app_id,user_id,status").eq("status", "declined").lte("delete_after", now)
+      .or(`cleanup_attempted_at.is.null,cleanup_attempted_at.lt.${retryBefore}`).order("cleanup_attempted_at", { ascending: true, nullsFirst: true }).order("created_at").limit(50),
+    db.from("testers").select("id,app_id,user_id,status").lte("trashed_at", week)
+      .or(`cleanup_attempted_at.is.null,cleanup_attempted_at.lt.${retryBefore}`).order("cleanup_attempted_at", { ascending: true, nullsFirst: true }).order("created_at").limit(50),
+  ]);
+  const expiredById = new Map<string, { id: string; app_id: string; user_id: string | null; status: string }>();
+  for (const t of [...(expiredDeclined.data ?? []), ...(expiredTrash.data ?? [])]) expiredById.set(t.id, t);
+  const expired = [...expiredById.values()];
+  let deleted = 0, failed = expiredDeclined.error || expiredTrash.error ? 1 : 0, warned = 0, removed = 0, screenshots = 0;
   for (const t of expired ?? []) {
     try {
       await deleteTester(t, true); deleted++;
-    } catch { failed++; }
+    } catch {
+      failed++;
+      await db.from("testers").update({ cleanup_attempted_at: now }).eq("id", t.id);
+    }
   }
-  const { data: queuedUsers, error: queueError } = await db.from("auth_cleanup_queue").select("user_id").order("created_at").limit(100);
+  const { data: queuedUsers, error: queueError } = await db.from("auth_cleanup_queue").select("user_id").order("last_checked_at", { ascending: true, nullsFirst: true }).order("created_at").limit(100);
   if (queueError) failed++;
   for (const row of queuedUsers ?? []) {
     try {
       const { count, error } = await db.from("testers").select("id", { count: "exact", head: true }).eq("user_id", row.user_id);
       if (error) throw error;
-      if (count) continue;
-      const { data: authUser } = await db.auth.admin.getUserById(row.user_id);
+      if (count) {
+        await db.from("auth_cleanup_queue").update({ last_checked_at: now }).eq("user_id", row.user_id);
+        continue;
+      }
+      const { data: authUser, error: authLookupError } = await db.auth.admin.getUserById(row.user_id);
+      if (authLookupError && authLookupError.code !== "user_not_found") throw authLookupError;
       const userEmail = authUser.user?.email?.toLowerCase();
       if (userEmail && !isPrimaryAdminEmail(userEmail)) {
         const { data: admin, error: adminError } = await db.from("admin_users").select("email").eq("email", userEmail).maybeSingle();
@@ -47,18 +62,25 @@ export async function GET(req: Request) {
         }
       }
       await db.from("auth_cleanup_queue").delete().eq("user_id", row.user_id);
-    } catch { failed++; }
+    } catch {
+      failed++;
+      await db.from("auth_cleanup_queue").update({ last_checked_at: now }).eq("user_id", row.user_id);
+    }
   }
 
-  const { data: active, error: activeError } = await db.from("testers")
-    .select("id,user_id,email,full_name,app_id,status,approved_at,grace_used,checkins(day_number,status),apps(name,required_days,miss_limit,is_active)")
-    .eq("status", "approved").is("trashed_at", null).not("approved_at", "is", null).limit(500);
-  if (activeError) failed++;
-  for (const t of active ?? []) {
+  let afterId = "";
+  for (;;) {
+    const { data: active, error: activeError } = await db.from("testers")
+      .select("id,user_id,email,full_name,app_id,status,approved_at,grace_used,reward_days_total,checkins(day_number,status),apps(name,miss_limit,is_active)")
+      .eq("status", "approved").is("trashed_at", null).not("approved_at", "is", null)
+      .order("id").limit(500).gt("id", afterId || "00000000-0000-0000-0000-000000000000");
+    if (activeError) { failed++; break; }
+    if (active?.length) afterId = active[active.length - 1].id;
+    for (const t of active ?? []) {
     try {
       if (!(t.apps as any).is_active) continue;
       const today = dayNumber(t.approved_at!);
-      const lastClosed = Math.min(today - 1, (t.apps as any).required_days + t.grace_used);
+      const lastClosed = Math.min(today - 1, t.reward_days_total + t.grace_used);
       if (lastClosed < 1) continue;
       const present = new Set(t.checkins.filter((c: { status: string }) => c.status !== "rejected").map((c: { day_number: number }) => c.day_number));
       let streak = 0;
@@ -79,6 +101,8 @@ export async function GET(req: Request) {
       }
       if (notification.data) warned++;
     } catch { failed++; }
+    }
+    if ((active?.length ?? 0) < 500) break;
   }
 
   // Send queued warnings only outside each tester's Asia/Dhaka quiet hours.

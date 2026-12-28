@@ -2,6 +2,16 @@
 create table if not exists public.site_settings(id int primary key check(id=1), whatsapp_number text, updated_at timestamptz not null default now());
 alter table public.site_settings enable row level security;
 grant all on public.site_settings to service_role;
+alter table public.testers add column if not exists reward_total_bdt integer;
+alter table public.testers add column if not exists reward_days_total integer;
+alter table public.testers add column if not exists cleanup_attempted_at timestamptz;
+update public.testers t set reward_total_bdt=a.reward_bdt,reward_days_total=a.required_days from public.apps a where a.id=t.app_id and (t.reward_total_bdt is null or t.reward_days_total is null);
+alter table public.testers alter column reward_total_bdt set default 0;
+alter table public.testers alter column reward_total_bdt set not null;
+alter table public.testers alter column reward_days_total set default 14;
+alter table public.testers alter column reward_days_total set not null;
+alter table public.checkins add column if not exists submission_ref text;
+create unique index if not exists checkins_submission_ref_idx on public.checkins(submission_ref) where submission_ref is not null;
 alter table public.testers add column if not exists public_paid_opt_in boolean not null default false;
 alter table public.testers add column if not exists removed_at timestamptz;
 alter table public.testers add column if not exists banned_from_status text;
@@ -41,6 +51,8 @@ create table if not exists public.auth_cleanup_queue(
   user_id uuid primary key references auth.users on delete cascade,
   created_at timestamptz not null default now()
 );
+alter table public.auth_cleanup_queue add column if not exists last_checked_at timestamptz;
+create index if not exists auth_cleanup_queue_retry_idx on public.auth_cleanup_queue(last_checked_at,created_at);
 alter table public.tester_notifications enable row level security;
 alter table public.tester_preferences enable row level security;
 alter table public.message_templates enable row level security;
@@ -79,7 +91,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(p_app_id::text, 0));
   select reward_bdt into reward from public.apps where id=p_app_id;
   if reward is null then return; end if;
-  select count(*),coalesce(sum(reward + t.bonus_bdt) filter(where t.payment_status='paid'),0)
+  select count(*),coalesce(sum(t.reward_total_bdt + t.bonus_bdt) filter(where t.payment_status='paid'),0)
     into n,paid from public.testers t where t.app_id=p_app_id;
   insert into public.auth_cleanup_queue(user_id)
     select distinct t.user_id from public.testers t where t.app_id=p_app_id and t.user_id is not null on conflict do nothing;

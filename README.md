@@ -5,7 +5,7 @@ Orbit manages paid Google Play closed tests across multiple apps. Testers apply,
 ## Setup
 
 1. Create a Supabase project. For a new database, run `supabase/schema.sql` once in the SQL Editor.
-2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run `supabase/whole_site.sql` once. This creates the admin-managed WhatsApp destination setting.
+2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run the current `supabase/whole_site.sql`. It adds the WhatsApp destination, saved tester reward terms, WhatsApp check-in references, and cleanup retry fields.
 3. Keep Supabase email confirmation on. For local work, set Supabase Authentication > URL Configuration Site URL to `http://localhost:3000` and allow `http://localhost:3000/**`.
 4. Create and confirm the primary admin Auth user. Set only `ADMIN_EMAIL=dev.get.in.touch@gmail.com`. This is the sole unrestricted admin identity; add scoped co-admins later from `/admin/team`.
 5. Copy `.env.example` to `.env.local` and set the values. Never publish the service role key.
@@ -25,14 +25,14 @@ Optional Resend messages include Orbit branding and load the logo from the publi
 1. Push this repository to a private GitHub repository and import it in Vercel as a Next.js project.
 2. Add the variables from `.env.example` to Vercel Project Settings > Environment Variables. Set `NEXT_PUBLIC_SITE_URL=https://orbit-web-field.vercel.app` and `ADMIN_EMAIL=dev.get.in.touch@gmail.com`; do not add co-admin addresses to `ADMIN_EMAIL`. Add `CRON_SECRET` as a strong random value. Keep the Supabase secret key server-only and never prefix it with `NEXT_PUBLIC_`.
 3. Deploy to production. In Supabase Authentication > URL Configuration, set the Site URL to `https://orbit-web-field.vercel.app` and add `https://orbit-web-field.vercel.app/auth/callback` to the redirect URLs. Keep `http://localhost:3000/**` for local development. For Google OAuth, the authorized redirect URI in Google remains `https://<project-ref>.supabase.co/auth/v1/callback`.
-4. `vercel.json` schedules cleanup once per day at 02:00 UTC (08:00 Dhaka). Hobby Cron Jobs run at most daily. If the project is on a plan supporting hourly Cron Jobs, change the schedule to `0 * * * *` for the hourly cleanup described above. Confirm the first run in Vercel Logs.
+4. `vercel.json` schedules cleanup once per day at 02:00 UTC (08:00 Dhaka). Hobby Cron Jobs run at most daily. Use either the Vercel schedule or the hourly `pg_cron` schedule below. If switching to hourly `pg_cron`, disable the Vercel cron to avoid duplicate runs. Confirm the first run in Vercel Logs.
 5. Add the production environment variables to Preview only when preview deployments should connect to real services. Prefer a separate Supabase project for previews.
 
 Vercel Cron Jobs use the `CRON_SECRET` value as a bearer token for `/api/cron`. See [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs) for current plan limits.
 
 ## Scheduled cleanup
 
-Set `CRON_SECRET` to a long random value. Enable `pg_cron` and `pg_net`, then schedule the hourly request below with your deployed domain and the same secret. The job removes expired declined applications and 7-day trash, warns/removes testers after the configured consecutive miss limit, sends queued warning emails outside quiet hours when Resend is configured, and deletes reviewed screenshot files after each app's retention period. Pending screenshots remain until an admin reviews them.
+Set `CRON_SECRET` to a long random value. To run cleanup hourly instead of using Vercel Cron, enable `pg_cron` and `pg_net`, then schedule the request below with your deployed domain and the same secret. The job removes expired declined applications and 7-day trash, warns/removes testers after the configured consecutive miss limit, sends queued warning emails outside quiet hours when Resend is configured, and deletes legacy screenshot files after each app's retention period.
 
 ```sql
 select cron.schedule('orbit-cleanup','0 * * * *', $$
@@ -56,4 +56,4 @@ Use Supabase-managed daily database backups when available on your plan, or enab
 
 ## Before using real testers
 
-Use a dummy app and two tester accounts. Check cross-account visibility, application and approval limits, screenshot upload/review/retry, missed-day warnings and removal, payout processing and confirmation, co-admin permissions, trash restore, purge, and that screenshot storage is empty after purge. Confirm the cron route runs and test the backup restore procedure separately.
+Use a dummy app and two tester accounts. Check cross-account visibility, application and approval limits, WhatsApp check-in references and review, rejected check-in resubmission, day-share balance and saved reward terms, missed-day warnings and removal, payout processing and confirmation, co-admin permissions, trash restore, purge, and legacy screenshot cleanup. Confirm the cron route runs and test the backup restore procedure separately.

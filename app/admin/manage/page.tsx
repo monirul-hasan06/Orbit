@@ -26,12 +26,13 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
       <Onboarding role="admin" />
       {msg && <p role="status" className="font-semibold">{L(msg.slice(0, 120))}</p>}
       {can("manage_apps", id) && <details className="rounded border p-3"><summary className="font-bold">{L("App settings")}</summary>
+        <p className="pt-2 text-sm">{L("Reward and required days are saved on each tester application. Changes here apply to future applicants.")}</p>
         <form action={updateApp} className="grid gap-2 pt-3 md:grid-cols-2"><input type="hidden" name="app_id" value={id} />
           <label>{L("Name")}<input name="name" defaultValue={app.name} required className="input" /></label><label>{L("Slug")}<input name="slug" defaultValue={app.slug} required className="input" /></label>
           <label>{L("Package name")}<input name="package_name" defaultValue={app.package_name} required className="input" /></label><label>{L("Play opt-in link")}<input name="play_link" defaultValue={app.play_link ?? ""} className="input" /></label>
           <label>{L("Required days")}<input name="required_days" type="number" min="1" defaultValue={app.required_days} className="input" /></label><label>{L("Tester limit")}<input name="max_testers" type="number" min="1" defaultValue={app.max_testers} className="input" /></label>
           <label>{L("Reward BDT")}<input name="reward_bdt" type="number" min="0" defaultValue={app.reward_bdt} className="input" /></label><label>{L("Grace days")}<input name="grace_days" type="number" min="0" defaultValue={app.grace_days} className="input" /></label>
-          <label>{L("Consecutive missed-day limit")}<input name="miss_limit" type="number" min="1" defaultValue={app.miss_limit} className="input" /></label><label>{L("Screenshot retention days")}<input name="retention_days" type="number" min="1" defaultValue={app.retention_days} className="input" /></label>
+          <label>{L("Consecutive missed-day limit")}<input name="miss_limit" type="number" min="1" defaultValue={app.miss_limit} className="input" /></label><label>{L("Legacy screenshot retention days")}<input name="retention_days" type="number" min="1" defaultValue={app.retention_days} className="input" /></label>
           <label className="md:col-span-2">{L("Rules")}<textarea name="rules" defaultValue={app.rules ?? ""} className="input" /></label>
           <label className="flex gap-2"><input type="checkbox" name="show_paid_list" defaultChecked={app.show_paid_list} />{L("Show opted-in payment confirmations publicly")}</label>
           <LoadingButton className="btn md:col-span-2" pendingText={L("Saving…")}>{L("Save settings")}</LoadingButton>
@@ -61,7 +62,7 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
         {app.testers.map((t: any) => <div key={t.id} className="flex justify-between gap-2">{!t.trashed_at && <input type="checkbox" name="tester_ids" value={t.id} form={`bulk-trash-${id}`} aria-label={`${L("Select")} ${t.full_name}`} />}{<form action={manage} className="flex flex-1 justify-between gap-2">{hidden(t.trashed_at ? "restore" : "trash")}<input type="hidden" name="tester_id" value={t.id} /><span>{t.full_name} ({t.email})</span><button className="underline">{L(t.trashed_at ? "Restore" : "Delete")}</button></form>}</div>)}
         <h2 className="font-bold text-red-600">{L("Danger zone (permanent)")}</h2>
         <a className="btn block text-center" href={`/api/export?app=${id}`}>{L("Download summary")}</a>
-        {[["clear", "Clear all screenshots"], ["purge", "Purge project users"]].map(([a, label]) => <form key={a} action={manage} className="space-y-2">{hidden(a)}<input name="slug" required placeholder={`${L("Type")} ${app.slug}`} className="input" /><button className="w-full rounded-lg bg-red-700 py-3 font-semibold text-white">{L(label)}</button></form>)}
+        {[["clear", "Clear stored legacy screenshots"], ["purge", "Purge project users"]].map(([a, label]) => <form key={a} action={manage} className="space-y-2">{hidden(a)}<input name="slug" required placeholder={`${L("Type")} ${app.slug}`} className="input" /><button className="w-full rounded-lg bg-red-700 py-3 font-semibold text-white">{L(label)}</button></form>)}
         <section className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950/40">
           <h3 className="font-bold text-red-800 dark:text-red-200">{L("Delete this app permanently")}</h3>
           <p className="text-sm">{L("This removes the app, tester records, related feedback, and screenshots. Download the summary first. Tester accounts used by another app are kept.")}</p>

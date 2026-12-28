@@ -9,7 +9,7 @@ const back = (m: string): never => redirect("/dashboard?msg=" + encodeURICompone
 export async function apply(f: FormData) {
   const user = await requireUser();
   const db = adminClient();
-  const { data: app } = await db.from("apps").select("id,invite_code,max_testers").eq("id", text(f, "app_id")).eq("is_active", true).maybeSingle();
+  const { data: app } = await db.from("apps").select("id,invite_code,max_testers,reward_bdt,required_days").eq("id", text(f, "app_id")).eq("is_active", true).maybeSingle();
   if (!app) back("This test is not open.");
   if (app!.invite_code && app!.invite_code !== text(f, "invite")) back("Wrong invite code.");
   const email = text(f, "email").toLowerCase();
@@ -17,14 +17,24 @@ export async function apply(f: FormData) {
   if (!/^[^@\s]+@gmail\.com$/.test(email)) back("Enter the Gmail used in your Play Store.");
   if (!/^01\d{9}$/.test(phone)) back("Enter an 11 digit bKash or Nagad number.");
   if (!text(f, "name") || !f.get("consent")) back("Enter your name and accept the terms.");
+  const sourceInput = text(f, "source", 80);
+  let sourceTag = sourceInput && !sourceInput.startsWith("ref:") ? sourceInput : null;
+  if (sourceInput.startsWith("ref:")) {
+    const referrerId = sourceInput.slice(4);
+    if (/^[0-9a-f-]{36}$/i.test(referrerId)) {
+      const { data: referrer } = await db.from("testers").select("id,user_id").eq("id", referrerId).eq("app_id", app!.id).in("status", ["approved", "completed"]).maybeSingle();
+      if (referrer && referrer.user_id !== user.id) sourceTag = `ref:${referrer.id}`;
+    }
+  }
   const { count } = await db.from("testers").select("id", { count: "exact", head: true }).eq("app_id", app!.id).eq("status", "approved");
   const { error } = await db.from("testers").insert({
     user_id: user.id, app_id: app!.id, full_name: text(f, "name"), email,
+    reward_total_bdt: app!.reward_bdt, reward_days_total: app!.required_days,
     phone_model: text(f, "phone"), android_version: text(f, "android", 20),
     payment_method: text(f, "method") === "nagad" ? "nagad" : "bkash", payment_number: phone,
     public_paid_opt_in: !!f.get("public_paid_opt_in"),
     status: (count ?? 0) >= app!.max_testers ? "waitlisted" : "pending",
-    source_tag: text(f, "source", 80) || null,
+    source_tag: sourceTag,
     consented_at: new Date().toISOString(),
   });
   if (!error) await telegram("Orbit: new tester application");

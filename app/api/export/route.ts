@@ -10,5 +10,5 @@ export async function GET(req: Request) {
   const feedback = await db.from("feedback").select("*").eq("app_id", id);
   if (app.error || testers.error || feedback.error) return new NextResponse("Export failed", { status: 500 });
   await log(id, "export", id);
-  return NextResponse.json({ app: app.data, testers: testers.data, feedback: feedback.data }, { headers: { "Content-Disposition": `attachment; filename="${app.data.slug}-summary.json"` } });
+  return NextResponse.json({ app: app.data, testers: testers.data, feedback: feedback.data }, { headers: { "Content-Disposition": `attachment; filename="${app.data.slug}-summary.json"`, "Cache-Control": "private, no-store" } });
 }

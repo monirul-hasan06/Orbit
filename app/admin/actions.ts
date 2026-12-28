@@ -66,8 +66,9 @@ export async function testerAction(f: FormData) {
   if (action === "grace" && t.status === "approved" && t.grace_used < t.apps.grace_days) patch = { grace_used: t.grace_used + 1 };
   if (action === "complete" && t.status === "approved") {
     if (!t.opted_in_at) back("Confirm Google Play opt-in before completing this tester.");
-    const done = t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length;
-    if (done < t.apps.required_days) back(`Only ${done} of ${t.apps.required_days} days are verified.`);
+    const required = t.reward_days_total ?? t.apps.required_days;
+    const done = new Set(t.checkins.filter((c: any) => c.day_number >= 1 && c.day_number <= required && ["verified", "excused"].includes(c.status)).map((c: any) => c.day_number)).size;
+    if (done < required) back(`Only ${done} of ${required} days are verified.`);
     patch = { status: "completed" };
   }
   if (action === "processing" && t.status === "completed" && t.payment_status === "unpaid") {
@@ -93,13 +94,13 @@ export async function testerAction(f: FormData) {
     back("Day excused.");
   }
   if (!patch) back("That action is not allowed now.");
-  const { error } = await db.from("testers").update(patch!).eq("id", t.id).eq("status", t.status).eq("payment_status", t.payment_status);
-  if (!error) {
+  const { data: changed, error } = await db.from("testers").update(patch!).eq("id", t.id).eq("status", t.status).eq("payment_status", t.payment_status).select("id").maybeSingle();
+  if (!error && changed) {
     await log(t.app_id, action, t.id);
     const note = action === "decline" ? `Your application was not accepted. ${str(f, "reason")} It will be deleted after 24 hours.` : action === "pay" ? `Payment sent. Transaction ID: ${str(f, "trx")}` : "";
     if (note) await email(t.email, "Orbit update", note);
   }
-  back(error ? "Could not save." : "Saved.");
+  back(error ? "Could not save." : changed ? "Saved." : "This tester changed before the action finished. Refresh and try again.");
 }
 
 export async function updateApp(f: FormData) {
@@ -119,12 +120,13 @@ export async function updateApp(f: FormData) {
 
 export async function review(id: string, status: "verified" | "rejected", reason: string) {
   const { db, can, log } = await access();
-  const { data: c } = await db.from("checkins").select("app_id,day_number,testers(email)").eq("id", id).single();
+  const { data: c } = await db.from("checkins").select("app_id,day_number,submission_ref,testers(email)").eq("id", id).single();
   if (!c || !can("verify_checkins", c.app_id) || !["verified", "rejected"].includes(status)) return "No permission.";
-  const { error } = await db.from("checkins").update({ status, reject_reason: status === "rejected" ? reason.slice(0, 200) : null }).eq("id", id).eq("status", "pending");
+  const { data: updated, error } = await db.from("checkins").update({ status, reject_reason: status === "rejected" ? reason.slice(0, 200) : null }).eq("id", id).eq("status", "pending").select("id").maybeSingle();
   if (error) return "Could not save.";
+  if (!updated) return "This check-in was already reviewed. Refresh the queue.";
   await log(c.app_id, status, id);
   const to = (c.testers as unknown as { email: string } | null)?.email;
-  if (status === "rejected" && to) await email(to, "Orbit: screenshot rejected", `Day ${c.day_number} was rejected. ${reason.slice(0, 200)} Upload it again from your dashboard.`);
+  if (status === "rejected" && to) await email(to, "Orbit: check-in needs another look", `Day ${c.day_number} was rejected. ${reason.slice(0, 200)} Resend your photos through WhatsApp from your dashboard. ${c.submission_ref ? `Previous reference: ${c.submission_ref}.` : ""}`);
   return "";
 }

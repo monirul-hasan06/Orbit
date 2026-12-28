@@ -36,7 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="wrap">
       <Onboarding role="tester" />
-      <Balance tests={(mine ?? []).map((t: any) => ({ id: t.id, status: t.status, apps: { name: t.apps.name, reward_bdt: t.apps.reward_bdt }, checkins: t.checkins }))} lang={lang} />
+      <Balance tests={(mine ?? []).map((t: any) => ({ id: t.id, status: t.status, payment_status: t.payment_status, reward_total_bdt: t.reward_total_bdt, reward_days_total: t.reward_days_total, bonus_bdt: t.bonus_bdt, apps: { name: t.apps.name, reward_bdt: t.apps.reward_bdt, required_days: t.apps.required_days }, checkins: t.checkins }))} lang={lang} />
       {process.env.MAINTENANCE_NOTICE && <p className="font-semibold">{process.env.MAINTENANCE_NOTICE}</p>}
       <h1 className="text-2xl font-bold">{L("Your tests")}</h1>
       <a className="underline" href="/paid-testers">{L("Public paid testers")}</a>
@@ -46,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {mine?.map((t) => {
         const today = t.approved_at ? dayNumber(t.approved_at) : 0;
-        const total = t.apps.required_days + t.grace_used;
+        const total = (t.reward_days_total ?? t.apps.required_days) + t.grace_used;
         const byDay = new Map<number, any>(t.checkins.map((c: any) => [c.day_number, c]));
         const rejected = t.checkins.filter((c: any) => c.status === "rejected");
         const todo = [...rejected.map((c: any) => c.day_number), ...(today >= 1 && today <= total && !byDay.has(today) ? [today] : [])];
@@ -107,7 +107,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <input name="phone" className="input" placeholder={L("Phone model")} />
             <input name="android" className="input" placeholder={L("Android version")} />
             {a.invite_code && <input name="invite" required className="input" placeholder={L("Invite code")} />}
-            <p className="text-sm">{L("Reward")} ৳{a.reward_bdt} {L("for")}{" "}{a.required_days} {L("days of testing.")} {a.grace_days} {L("grace day(s);")} {a.miss_limit} {L("missed days in a row can remove you.")} {L("Screenshots are kept up to")} {a.retention_days} {L("days.")} {a.rules}</p>
+            <p className="text-sm">{L("Reward")} ৳{a.reward_bdt} {L("for")}{" "}{a.required_days} {L("days of testing.")} {L("Each day share is added after admin verification or excuse.")} {a.grace_days} {L("grace day(s);")} {a.miss_limit} {L("missed days in a row can remove you.")} {L("New daily photos go through WhatsApp and are not stored in Orbit. Previously uploaded screenshots are kept up to")} {a.retention_days} {L("days.")} {a.rules}</p>
             <label className="flex gap-2"><input type="checkbox" name="consent" required />{L("I accept these terms")}</label>
             <label className="flex gap-2"><input type="checkbox" name="public_paid_opt_in" />{L("If paid, show my masked name, app, amount and paid date on Orbit’s public paid list")}</label>
             <LoadingButton className="btn" pendingText={L("Applying…")}>{L("Send application")}</LoadingButton>

@@ -35,7 +35,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <form action="/auth/signout" method="post"><LoadingButton className="btn" pendingText={L("Signing out…")}>{L("Log out")}</LoadingButton></form>
       </header>
       <Onboarding role="admin" />
-      <Link href="/admin/review" className="underline">{L("Review screenshots")}</Link>
+      <Link href="/admin/review" className="underline">{L("Review check-ins")}</Link>
       <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
       {msg && <p role="status" className="font-semibold">{L(msg.slice(0, 120))}</p>}
       {isSuper && <Link href="/admin/team" className="block underline">{L("Co-admins")}</Link>}
@@ -75,17 +75,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             {can("manage_apps", a.id) && <form action={archive}><input type="hidden" name="app_id" value={a.id} /><LoadingButton className="underline" pendingText={L("Archiving…")}>{L("Archive")}</LoadingButton></form>}
             {isSuper && <details><summary>{L("Clone settings to a new app")}</summary><form action={cloneApp} className="max-w-xs space-y-2 pt-2"><input type="hidden" name="app_id" value={a.id} />{["name", "slug", "package"].map((n) => <input key={n} name={n} required placeholder={L(n === "name" ? "Name" : n === "slug" ? "Slug" : "Package name")} className="input" />)}<LoadingButton pendingText={L("Cloning…")}>{L("Clone")}</LoadingButton></form></details>}
             <div className="max-w-xs"><CopyButton text={active.map((t: any) => t.email).join(", ")} lang={lang} /></div>
-            <p>{L("Paid")} ৳{testers.filter((t: any) => t.payment_status === "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}, {L("still due")} ৳{active.filter((t: any) => t.payment_status !== "paid").reduce((s: number, t: any) => s + a.reward_bdt + t.bonus_bdt, 0)}. <a className="underline" href={`/api/payouts?app=${a.id}`}>{L("Payout CSV")}</a></p>
+            <p>{L("Paid")} ৳{testers.filter((t: any) => t.payment_status === "paid").reduce((s: number, t: any) => s + t.reward_total_bdt + t.bonus_bdt, 0)}, {L("still due")} ৳{active.filter((t: any) => t.payment_status !== "paid").reduce((s: number, t: any) => s + t.reward_total_bdt + t.bonus_bdt, 0)}. <a className="underline" href={`/api/payouts?app=${a.id}`}>{L("Payout CSV")}</a></p>
             {testers.filter((t: any) => (!status || t.status === status) && `${t.full_name} ${t.email} ${t.payment_number}`.toLowerCase().includes(q.toLowerCase())).map((t: any) => {
               const today = t.approved_at ? dayNumber(t.approved_at) : 0;
-              const done = t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length;
-              const last = Math.min(today - 1, a.required_days + t.grace_used);
+              const required = t.reward_days_total ?? a.required_days;
+              const done = new Set(t.checkins.filter((c: any) => c.day_number >= 1 && c.day_number <= required && ["verified", "excused"].includes(c.status)).map((c: any) => c.day_number)).size;
+              const last = Math.min(today - 1, required + t.grace_used);
               const present = new Set(t.checkins.filter((c: any) => c.status !== "rejected").map((c: any) => c.day_number));
               const missed = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1).filter((day) => !present.has(day)).length;
               return (
                 <div key={t.id} className="space-y-1 rounded border p-3">
                   <p>{["pending", "waitlisted"].includes(t.status) && can("approve_testers", a.id) && <input type="checkbox" name="ids" value={t.id} form={`bulk-${a.id}`} aria-label={`Select ${t.full_name}`} className="mr-2" />}{(data ?? []).some((x) => x.id !== a.id && x.testers.some((o: any) => o.email === t.email && o.status === "completed")) && <span className="mr-2 font-semibold text-teal-700">{L("Trusted")}</span>}<b>{t.full_name}</b> ({t.email}), {t.payment_method} {t.payment_number}</p>
-                  <p>{L(t.status)}, {L(t.payment_status)}. {L("Verified")} {done}/{a.required_days}, {L("missed")} {missed}.</p>
+                  <p>{L(t.status)}, {L(t.payment_status)}. {L("Verified")} {done}/{required}, {L("missed")} {missed}. {L("Reward")} ৳{t.reward_total_bdt}.</p>
                     {t.status === "completed" && t.payment_status === "unpaid" && can("mark_paid", a.id) && <label className="mr-3"><input type="checkbox" name="tester_ids" value={t.id} form={`bulk-pay-${a.id}`} className="mr-2" />{L("Select payout")}</label>}
                   {black?.some((b) => b.email === t.email || b.payment_number === t.payment_number) && <p className="font-semibold text-red-600">{L("On the blacklist")}</p>}
                   {["approved", "completed"].includes(t.status) && !t.opted_in_at && <p>{L("Opt-in not confirmed")}</p>}
