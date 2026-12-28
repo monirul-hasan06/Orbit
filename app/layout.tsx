@@ -31,7 +31,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   return <html lang={lang === "bn" ? "bn" : "en"} className={theme || undefined} suppressHydrationWarning><head>{!theme && <script dangerouslySetInnerHTML={{ __html: systemThemeScript }} />}</head><body>
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90 print:hidden">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-        <OrbitLogo size="small" />
+        <OrbitLogo size="small" lang={lang} />
         <div className="flex shrink-0 items-center gap-1"><PWAInstall lang={lang} /><ThemeToggle lang={lang} /><LangToggle lang={lang} /></div>
       </div>
     </header>

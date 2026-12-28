@@ -15,7 +15,6 @@ export default async function Home() {
         </div>
         <Link href="/paid-testers" className="mt-5 inline-block text-sm font-medium">{L("Public paid testers")}</Link>
       </section>
-      <footer className="pt-3 text-center text-sm text-slate-500"><Link href="/admin">{L("Admin sign in")}</Link></footer>
     </main>
   );
 }
