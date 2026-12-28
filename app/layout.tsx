@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/favicon-48.png", sizes: "48x48", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Orbit" },
 };
-export const viewport: Viewport = { themeColor: "#0f766e" };
+export const viewport: Viewport = { themeColor: "#0f766e", colorScheme: "light dark" };
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const lang = (await cookies()).get("lang")?.value ?? "en";
   return <html lang={lang === "bn" ? "bn" : "en"}><body>
