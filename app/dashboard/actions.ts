@@ -80,7 +80,8 @@ export async function requestBalancePayout(f: FormData) {
   const id = text(f, "tester_id");
   const { data: t, error } = await db.from("testers").select("id,app_id,status,payment_status,payout_requested_at,reward_days_total,checkins(day_number,status)")
     .eq("id", id).eq("user_id", user.id).is("trashed_at", null).maybeSingle();
-  if (error || !t || !["approved", "completed"].includes(t.status) || t.payment_status !== "unpaid") back("This payout request is not available.");
+  if (error || !t) return back("This payout request is not available.");
+  if (!["approved", "completed"].includes(t.status) || t.payment_status !== "unpaid") back("This payout request is not available.");
   if (t.payout_requested_at) back("Your payout has already been requested.");
   const earned = new Set(t.checkins.filter((c: any) => c.day_number >= 1 && c.day_number <= t.reward_days_total && ["verified", "excused"].includes(c.status)).map((c: any) => c.day_number));
   if (earned.size < t.reward_days_total) back("Complete the full task before requesting your balance.");
