@@ -12,14 +12,16 @@ import { tr } from "@/lib/lang";
 import LoadingButton from "../LoadingButton";
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ msg?: string; q?: string; status?: string }> }) {
-  const { db, isSuper, inScope, can } = await access();
+  const { db, isSuper, can } = await access();
   const lang = (await cookies()).get("lang")?.value ?? "en";
   const L = tr(lang);
   const { msg, q = "", status = "" } = await searchParams;
   const { data: black } = await db.from("blacklist").select("email,payment_number");
   const { data: settings } = await db.from("site_settings").select("whatsapp_number").eq("id", 1).maybeSingle();
   const { data } = await db.from("apps").select("*,testers(*,checkins(day_number,status))").order("created_at", { ascending: false });
-  const apps = (data ?? []).filter((a) => inScope(a.id));
+  // Admins can always see every app in the dashboard. `can()` still gates
+  // app-specific actions for co-admins according to their assigned scope.
+  const apps = data ?? [];
   const appIds = apps.map((a) => a.id);
   const { data: updateAlerts } = appIds.length
     ? await db.from("admin_notifications").select("id,app_id,title,body,created_at").in("app_id", appIds).order("created_at", { ascending: false }).limit(25)
@@ -69,7 +71,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         const readiness = Math.min(1, continuous / 12, longest / a.required_days);
         return (
           <section key={a.id} className="panel space-y-3">
-            <h2 className="text-xl font-bold">{a.name}: {active.length} {L("approved testers")}</h2>
+            <h2 className="text-xl font-bold">{a.name} <span className="text-sm font-normal opacity-70">({a.slug})</span>: {active.length} {L("approved testers")}</h2>
             {active.length <= 14 && <p className="font-semibold text-red-600">{L("14 or fewer approved testers. Google needs 12 opted in; check the count in Play Console.")}</p>}
             <section aria-label={L("Play readiness estimate")} className="space-y-1"><p>{L("Play readiness estimate")}: {Math.round(readiness * 100)}% · {opted} {L("confirmations")} · {continuous}/12 {L("recorded for at least")} {a.required_days} {L("days")} · {L("longest recorded opt-in")} {longest} {L("days")}.</p><progress className="w-full" max="100" value={Math.round(readiness * 100)} /><p className="text-sm">{L("This is an Orbit estimate based on tester confirmations. Orbit cannot verify live Play Console opt-in status, and this does not guarantee production access.")}</p></section>
             {can("manage_apps", a.id) && <form action={toggleApp}><input type="hidden" name="app_id" value={a.id} /><input type="hidden" name="active" value={String(!a.is_active)} /><LoadingButton className="underline" pendingText={L("Saving…")}>{L(a.is_active ? "Pause this test" : "Resume this test")}</LoadingButton></form>}
