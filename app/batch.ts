@@ -28,7 +28,7 @@ export async function resolveDispute(f: FormData) {
   const { data: d } = await db.from("disputes").select("id,checkin_id,checkins(app_id,proof_path)").eq("id", s(f, "id")).single();
   const c = d?.checkins as unknown as { app_id: string; proof_path: string | null } | undefined;
   if (!d || !c || !can("verify_checkins", c.app_id)) go("/admin", "No permission.");
-  const reopen = s(f, "decision") === "reopen" && !!c!.proof_path;
+  const reopen = s(f, "decision") === "reopen";
   if (reopen) {
     const r = await db.from("checkins").update({ status: "pending", reject_reason: null }).eq("id", d!.checkin_id).eq("status", "rejected");
     if (r.error) go(`/admin/manage?app=${c!.app_id}`, "Could not reopen.");

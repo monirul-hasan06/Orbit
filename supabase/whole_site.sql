@@ -1,4 +1,7 @@
 -- Apply once to an existing Orbit database after the previous Orbit migrations.
+create table if not exists public.site_settings(id int primary key check(id=1), whatsapp_number text, updated_at timestamptz not null default now());
+alter table public.site_settings enable row level security;
+grant all on public.site_settings to service_role;
 alter table public.testers add column if not exists public_paid_opt_in boolean not null default false;
 alter table public.testers add column if not exists removed_at timestamptz;
 alter table public.testers add column if not exists banned_from_status text;

@@ -26,7 +26,7 @@ export async function manage(f: FormData) {
   let message = "";
   try {
     if (action === "clear") {
-      const pending = await db.from("checkins").select("id", { count: "exact", head: true }).eq("app_id", id).eq("status", "pending");
+      const pending = await db.from("checkins").select("id", { count: "exact", head: true }).eq("app_id", id).eq("status", "pending").not("proof_path", "is", null);
       if (pending.error || pending.count !== 0) message = "Review all pending screenshots first.";
       else {
         await removeFiles(id);

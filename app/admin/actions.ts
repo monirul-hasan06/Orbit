@@ -7,6 +7,17 @@ import { dayNumber, dhakaDate } from "@/lib/time";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
 const back = (m: string): never => redirect("/admin?msg=" + encodeURIComponent(m));
 
+export async function saveWhatsAppNumber(f: FormData) {
+  const { db, isSuper } = await access();
+  if (!isSuper) back("Only the primary admin can update the WhatsApp number.");
+  const raw = String(f.get("whatsapp") ?? "").trim();
+  const number = raw.replace(/[+\s()-]/g, "");
+  if (number && !/^\d{8,15}$/.test(number)) back("Enter a WhatsApp number with country code, using 8 to 15 digits.");
+  const { error } = await db.from("site_settings").upsert({ id: 1, whatsapp_number: number || null, updated_at: new Date().toISOString() });
+  if (error) back("Could not save the WhatsApp number. Apply the database migration first.");
+  back("WhatsApp number saved.");
+}
+
 export async function createApp(f: FormData) {
   const { db, isSuper, log } = await access();
   const name = str(f, "name"), slug = str(f, "slug").toLowerCase(), link = str(f, "link");

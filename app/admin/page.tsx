@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { access } from "@/lib/guard";
 import { dayNumber } from "@/lib/time";
-import { createApp, testerAction, toggleApp } from "./actions";
+import { createApp, testerAction, toggleApp, saveWhatsAppNumber } from "./actions";
 import { ban, unban, restoreRemoved } from "./extra";
 import { archive, bulkApprove, cloneApp } from "../batch";
 import CopyButton from "./CopyButton";
@@ -17,6 +17,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const L = tr(lang);
   const { msg, q = "", status = "" } = await searchParams;
   const { data: black } = await db.from("blacklist").select("email,payment_number");
+  const { data: settings } = await db.from("site_settings").select("whatsapp_number").eq("id", 1).maybeSingle();
   const { data } = await db.from("apps").select("*,testers(*,checkins(day_number,status))").order("created_at", { ascending: false });
   const apps = (data ?? []).filter((a) => inScope(a.id));
   const Act = ({ id, action, label, field }: { id: string; action: string; label: string; field?: string }) => (
@@ -38,6 +39,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
       {msg && <p role="status" className="font-semibold">{L(msg.slice(0, 120))}</p>}
       {isSuper && <Link href="/admin/team" className="block underline">{L("Co-admins")}</Link>}
+      {isSuper && <details className="panel"><summary className="font-semibold">{L("WhatsApp check-in number")}</summary><form action={saveWhatsAppNumber} className="flex flex-wrap items-end gap-2 pt-2"><label>{L("International number, digits only with country code")}<input name="whatsapp" inputMode="tel" placeholder="8801XXXXXXXXX" defaultValue={settings?.whatsapp_number ?? ""} className="input" /></label><LoadingButton className="btn" pendingText={L("Saving…")}>{L("Save WhatsApp number")}</LoadingButton></form></details>}
       <form className="flex flex-wrap gap-2"><input name="q" defaultValue={q} placeholder={L("Search name, Gmail or number")} className="rounded border bg-transparent px-2 py-1" />
         <select name="status" defaultValue={status} className="rounded border bg-transparent">{["", "pending", "waitlisted", "approved", "completed", "declined", "banned", "withdrawn", "removed"].map((s) => <option key={s} value={s}>{L(s || "all")}</option>)}</select>
         <button className="rounded border px-3">{L("Filter")}</button></form>

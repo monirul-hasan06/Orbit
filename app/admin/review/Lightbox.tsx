@@ -42,7 +42,7 @@ export default function Lightbox({ items }: { items: Item[] }) {
       {!item ? <p>{L("No more screenshots in this batch. Reload to check for more.")}</p> : <>
         <h1 className="font-bold">{item.title} ({i + 1}/{list.length})</h1>
         {item.duplicate && <p className="font-semibold text-red-600">{L("This exact image was submitted before.")}</p>}
-        <img src={item.url} alt={item.title} className="mx-auto max-h-[60vh]" />
+        {item.url ? <img src={item.url} alt={item.title} className="mx-auto max-h-[60vh]" /> : <p className="rounded border p-4">{L("Review the photos in the admin WhatsApp chat, then choose a decision here.")}</p>}
         <p>{item.note}</p>
         <input className="input" placeholder={L("Reason if rejecting")} value={reason} onChange={(e) => setReason(e.target.value)} />
         <button className="btn" disabled={busy} onClick={() => decide("verified")}>{L("Approve (A)")}</button>

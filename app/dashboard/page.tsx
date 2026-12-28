@@ -22,6 +22,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { data: mine } = await db.from("testers").select("*,apps(*),checkins(*)").eq("user_id", user.id).is("trashed_at", null);
   const { data: preferences } = await db.from("tester_preferences").select("quiet_hours_enabled,quiet_start,quiet_end").eq("user_id", user.id).maybeSingle();
   const { data: apps } = await db.from("apps").select("id,name,reward_bdt,required_days,rules,invite_code,miss_limit,grace_days,retention_days").eq("is_active", true);
+  const { data: whatsappSettings } = await db.from("site_settings").select("whatsapp_number").eq("id", 1).maybeSingle();
   const open = (apps ?? []).filter((a) => !mine?.some((t) => t.app_id === a.id));
   const ids = (mine ?? []).filter((t) => t.status === "approved").map((t) => t.app_id);
   const { data: notices } = await db.from("announcements").select("*").in("app_id", ids).eq("is_active", true);
@@ -74,7 +75,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {tasks?.filter((k) => k.app_id === t.app_id && k.day_number === today).map((k) => <p key={k.day_number}><b>{L("Today’s task")}:</b> {k.instruction}</p>)}
               {rejected.map((c: any) => <form key={c.id} action={dispute} className="space-y-1"><p>{L("Day")} {c.day_number} {L("rejected:")} {c.reject_reason || L("no reason given")}</p><input type="hidden" name="checkin_id" value={c.id} /><input name="message" required className="input" placeholder={L("Why should it be checked again?")} /><LoadingButton className="underline" pendingText={L("Sending…")}>{L("Request re-check")}</LoadingButton></form>)}
               {t.checkins.filter((c: any) => ["verified", "excused"].includes(c.status)).length >= 7 && <p className="font-semibold">{L("Badge")}: {L("Halfway hero")}</p>}
-              {todo.length ? <Upload key={todo[0]} testerId={t.id} day={todo[0]} lang={lang} question={tasks?.find((k) => k.app_id === t.app_id && k.day_number === todo[0])?.question ?? ""} /> : <p>{L("Nothing to upload right now.")}</p>}
+              {todo.length ? (whatsappSettings?.whatsapp_number ? <Upload key={todo[0]} testerId={t.id} day={todo[0]} lang={lang} testerName={t.full_name} appName={t.apps.name} whatsapp={whatsappSettings.whatsapp_number} question={tasks?.find((k) => k.app_id === t.app_id && k.day_number === todo[0])?.question ?? ""} /> : <p className="notice">{L("WhatsApp check-ins are not configured yet. Contact the organiser.")}</p>) : <p>{L("Nothing to upload right now.")}</p>}
               <p className="break-all">{L("Your referral link")}: https://{host}/dashboard?ref={t.id}</p>
               <p>{L("Completed referrals")}: {referred?.filter((r) => r.source_tag === `ref:${t.id}`).length ?? 0}</p>
               <h3 className="font-bold">{L("Leaderboard")}</h3>

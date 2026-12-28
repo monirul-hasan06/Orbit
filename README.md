@@ -1,11 +1,11 @@
 # Orbit
 
-Orbit manages paid Google Play closed tests across multiple apps. Testers apply, opt in through Play, upload daily screenshots, and are paid after verified testing days. Daily screenshots are Orbit's own rule. Meeting Google's minimum does not guarantee production access.
+Orbit manages paid Google Play closed tests across multiple apps. Testers apply, opt in through Play, share daily check-in photos through WhatsApp, and are paid after verified testing days. Daily check-ins are Orbit's own rule. Meeting Google's minimum does not guarantee production access.
 
 ## Setup
 
 1. Create a Supabase project. For a new database, run `supabase/schema.sql` once in the SQL Editor.
-2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run `supabase/whole_site.sql` once.
+2. For an existing Orbit database, apply any earlier Orbit migrations required by that database version, then run `supabase/whole_site.sql` once. This creates the admin-managed WhatsApp destination setting.
 3. Keep Supabase email confirmation on. For local work, set Supabase Authentication > URL Configuration Site URL to `http://localhost:3000` and allow `http://localhost:3000/**`.
 4. Create and confirm the primary admin Auth user. Set only `ADMIN_EMAIL=dev.get.in.touch@gmail.com`. This is the sole unrestricted admin identity; add scoped co-admins later from `/admin/team`.
 5. Copy `.env.example` to `.env.local` and set the values. Never publish the service role key.
@@ -48,7 +48,7 @@ Use Supabase-managed daily database backups when available on your plan, or enab
 ## Security and privacy behavior
 
 - Testers can read only their own tester and check-in records through direct Supabase access. Server actions enforce ownership and admin app permissions for writes.
-- Screenshots are in a private bucket. Admin reviewers receive temporary signed links.
+- New daily check-in photos are shared through WhatsApp and are not stored in Orbit. Orbit stores only the check-in status, note, and selected photo count. Older uploaded screenshots remain in the private bucket and follow the configured retention period.
 - A paid tester appears on `/paid-testers` only when both the app's public-list switch and the tester's separate consent are on. The list shows a masked name, app, amount, and paid date only.
 - Payout number editing stops when payment is marked processing. Bulk payout has a review and confirmation step; Orbit records an external payment and does not send money.
 - Purging an app removes its tester records, related screenshot files, and Auth accounts that have no other tester records and are not admins. The blacklist is retained.

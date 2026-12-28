@@ -1,4 +1,5 @@
 create table apps(id uuid primary key default gen_random_uuid(), name text not null, slug text unique not null, package_name text not null, play_link text, version text, required_days int not null default 14, reward_bdt int not null default 0, invite_code text, max_testers int not null default 20, is_active boolean not null default true, show_paid_list boolean not null default false, rules text, grace_days int not null default 1, miss_limit int not null default 3, retention_days int not null default 21, archived_at timestamptz, archived_testers int not null default 0, archived_paid_bdt int not null default 0, created_at timestamptz not null default now());
+create table site_settings(id int primary key check(id=1), whatsapp_number text, updated_at timestamptz not null default now());
 
 create table testers(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade, app_id uuid not null references apps on delete cascade, full_name text not null, email text not null, phone_model text, android_version text, payment_method text not null check(payment_method in('bkash','nagad')), payment_number text not null, status text not null default 'pending' check(status in('pending','approved','waitlisted','declined','completed','banned','withdrawn','removed')), banned_from_status text, payment_status text not null default 'unpaid' check(payment_status in('unpaid','processing','paid')), trusted boolean not null default false, public_paid_opt_in boolean not null default false, strikes int not null default 0, grace_used int not null default 0, bonus_bdt int not null default 0, trx_id text, paid_at timestamptz, source_tag text, consented_at timestamptz not null, approved_at timestamptz, opted_in_at timestamptz, decline_reason text, delete_after timestamptz, removed_at timestamptz, trashed_at timestamptz, created_at timestamptz not null default now(), unique(app_id,email), unique(app_id,user_id));
 create table tester_notes(tester_id uuid primary key references testers on delete cascade, note text not null);
@@ -18,7 +19,7 @@ create table auth_cleanup_queue(user_id uuid primary key references auth.users o
 
 -- RLS on everything. No write policies: all writes go through server routes.
 do $$ declare t text; begin
-  foreach t in array array['apps','testers','tester_notes','checkins','feedback','announcements','daily_tasks','change_log','disputes','blacklist','admin_users','activity_logs','tester_notifications','tester_preferences','message_templates','auth_cleanup_queue'] loop
+  foreach t in array array['apps','site_settings','testers','tester_notes','checkins','feedback','announcements','daily_tasks','change_log','disputes','blacklist','admin_users','activity_logs','tester_notifications','tester_preferences','message_templates','auth_cleanup_queue'] loop
     execute format('alter table public.%I enable row level security', t);
   end loop;
 end $$;
