@@ -65,6 +65,21 @@ export async function updatePaymentDetails(f: FormData) {
   back(error || !data ? "Payout details are locked or could not be saved." : "Payout details updated.");
 }
 
+export async function requestBalancePayout(f: FormData) {
+  const user = await requireUser();
+  const db = adminClient();
+  const id = text(f, "tester_id");
+  const { data: t, error } = await db.from("testers").select("id,status,payment_status,payout_requested_at,reward_days_total,checkins(day_number,status)")
+    .eq("id", id).eq("user_id", user.id).is("trashed_at", null).maybeSingle();
+  if (error || !t || !["approved", "completed"].includes(t.status) || t.payment_status !== "unpaid") back("This payout request is not available.");
+  if (t.payout_requested_at) back("Your payout has already been requested.");
+  const earned = new Set(t.checkins.filter((c: any) => c.day_number >= 1 && c.day_number <= t.reward_days_total && ["verified", "excused"].includes(c.status)).map((c: any) => c.day_number));
+  if (earned.size < t.reward_days_total) back("Complete the full task before requesting your balance.");
+  const { data: updated, error: updateError } = await db.from("testers").update({ payout_requested_at: new Date().toISOString() })
+    .eq("id", t.id).eq("user_id", user.id).in("status", ["approved", "completed"]).eq("payment_status", "unpaid").is("payout_requested_at", null).select("id").maybeSingle();
+  back(updateError ? "Could not request payout. Try again." : updated ? "Payout requested. The admin will review it." : "Your payout request was already received.");
+}
+
 export async function savePreferences(f: FormData) {
   const user = await requireUser();
   const enabled = !!f.get("quiet_hours_enabled");

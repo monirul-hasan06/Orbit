@@ -4,6 +4,7 @@ alter table public.site_settings enable row level security;
 grant all on public.site_settings to service_role;
 alter table public.testers add column if not exists reward_total_bdt integer;
 alter table public.testers add column if not exists reward_days_total integer;
+alter table public.testers add column if not exists payout_requested_at timestamptz;
 alter table public.testers add column if not exists cleanup_attempted_at timestamptz;
 update public.testers t set reward_total_bdt=a.reward_bdt,reward_days_total=a.required_days from public.apps a where a.id=t.app_id and (t.reward_total_bdt is null or t.reward_days_total is null);
 alter table public.testers alter column reward_total_bdt set default 0;

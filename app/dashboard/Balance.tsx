@@ -1,8 +1,9 @@
 import { dayShareAmount, earnedReward, REWARD_SHARE_DAYS } from "@/lib/reward";
 import { tr } from "@/lib/lang";
+import { requestBalancePayout } from "./actions";
 
 type Checkin = { day_number: number; status: string };
-type Test = { id: string; status: string; payment_status: string; reward_total_bdt: number; reward_days_total: number; bonus_bdt: number; apps: { name: string; reward_bdt: number; required_days: number }; checkins: Checkin[] };
+type Test = { id: string; status: string; payment_status: string; payout_requested_at: string | null; reward_total_bdt: number; reward_days_total: number; bonus_bdt: number; apps: { name: string; reward_bdt: number; required_days: number }; checkins: Checkin[] };
 
 export default function Balance({ tests, lang }: { tests: Test[]; lang: string }) {
   const L = tr(lang);
@@ -14,7 +15,8 @@ export default function Balance({ tests, lang }: { tests: Test[]; lang: string }
     const earnedDays = [...dayStatus].filter(([, status]) => status === "verified" || status === "excused").map(([day]) => day);
     const reward = test.reward_total_bdt ?? test.apps.reward_bdt;
     const days = test.reward_days_total ?? test.apps.required_days ?? REWARD_SHARE_DAYS;
-    return { ...test, dayStatus, earnedDays, earned: earnedReward(reward, days, earnedDays), reward, days };
+    const taskComplete = earnedDays.length >= days && ["approved", "completed"].includes(test.status);
+    return { ...test, dayStatus, earnedDays, earned: earnedReward(reward, days, earnedDays), reward, days, taskComplete };
   });
   const total = rows.reduce((sum, row) => sum + row.earned, 0);
 
@@ -35,6 +37,7 @@ export default function Balance({ tests, lang }: { tests: Test[]; lang: string }
               })}
             </ol>
             <p className="text-sm">{row.earnedDays.length} / {row.days} {L("days earned. A day is added after its check-in is verified or excused by an admin.")}</p>
+            {row.payment_status === "paid" ? <p className="font-semibold">{L("This reward has been paid.")}</p> : row.payout_requested_at ? <p className="font-semibold">{L("Balance withdrawal requested. Waiting for admin review.")}</p> : <form action={requestBalancePayout} className="space-y-1"><input type="hidden" name="tester_id" value={row.id} /><button type="submit" disabled={!row.taskComplete || row.payment_status !== "unpaid"} className="btn">{L("Withdraw balance")}</button>{!row.taskComplete && <p className="text-sm">{L("Complete the full task to enable balance withdrawal.")}</p>}{row.taskComplete && <p className="text-sm">{L("The admin will review your request and record the external payout.")}</p>}</form>}
           </section>
         ))}
       </div>

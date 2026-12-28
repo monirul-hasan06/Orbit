@@ -36,7 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="wrap">
       <Onboarding role="tester" />
-      <Balance tests={(mine ?? []).map((t: any) => ({ id: t.id, status: t.status, payment_status: t.payment_status, reward_total_bdt: t.reward_total_bdt, reward_days_total: t.reward_days_total, bonus_bdt: t.bonus_bdt, apps: { name: t.apps.name, reward_bdt: t.apps.reward_bdt, required_days: t.apps.required_days }, checkins: t.checkins }))} lang={lang} />
+      <Balance tests={(mine ?? []).map((t: any) => ({ id: t.id, status: t.status, payment_status: t.payment_status, payout_requested_at: t.payout_requested_at, reward_total_bdt: t.reward_total_bdt, reward_days_total: t.reward_days_total, bonus_bdt: t.bonus_bdt, apps: { name: t.apps.name, reward_bdt: t.apps.reward_bdt, required_days: t.apps.required_days }, checkins: t.checkins }))} lang={lang} />
       {process.env.MAINTENANCE_NOTICE && <p className="font-semibold">{process.env.MAINTENANCE_NOTICE}</p>}
       <h1 className="text-2xl font-bold">{L("Your tests")}</h1>
       <a className="underline" href="/paid-testers">{L("Public paid testers")}</a>

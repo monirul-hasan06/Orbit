@@ -87,6 +87,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <div key={t.id} className="space-y-1 rounded border p-3">
                   <p>{["pending", "waitlisted"].includes(t.status) && can("approve_testers", a.id) && <input type="checkbox" name="ids" value={t.id} form={`bulk-${a.id}`} aria-label={`Select ${t.full_name}`} className="mr-2" />}{(data ?? []).some((x) => x.id !== a.id && x.testers.some((o: any) => o.email === t.email && o.status === "completed")) && <span className="mr-2 font-semibold text-teal-700">{L("Trusted")}</span>}<b>{t.full_name}</b> ({t.email}), {t.payment_method} {t.payment_number}</p>
                   <p>{L(t.status)}, {L(t.payment_status)}. {L("Verified")} {done}/{required}, {L("missed")} {missed}. {L("Reward")} ৳{t.reward_total_bdt}.</p>
+                  {t.payout_requested_at && t.payment_status === "unpaid" && <p className="font-semibold text-emerald-700">{L("Tester requested balance withdrawal.")}</p>}
                     {t.status === "completed" && t.payment_status === "unpaid" && can("mark_paid", a.id) && <label className="mr-3"><input type="checkbox" name="tester_ids" value={t.id} form={`bulk-pay-${a.id}`} className="mr-2" />{L("Select payout")}</label>}
                   {black?.some((b) => b.email === t.email || b.payment_number === t.payment_number) && <p className="font-semibold text-red-600">{L("On the blacklist")}</p>}
                   {["approved", "completed"].includes(t.status) && !t.opted_in_at && <p>{L("Opt-in not confirmed")}</p>}
