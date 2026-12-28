@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { access } from "@/lib/guard";
 import { email } from "@/lib/notify";
 import { dayNumber, dhakaDate } from "@/lib/time";
+import { notifyTesterUpdate } from "@/lib/update-notifications";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
 const back = (m: string): never => redirect("/admin?msg=" + encodeURIComponent(m));
@@ -38,8 +39,13 @@ export async function toggleApp(f: FormData) {
   const { db, can, log } = await access();
   const id = str(f, "app_id");
   if (!can("manage_apps", id)) back("No permission.");
-  const { error } = await db.from("apps").update({ is_active: str(f, "active") === "true" }).eq("id", id);
-  if (!error) await log(id, "toggle_app", id);
+  const active = str(f, "active") === "true";
+  const { error } = await db.from("apps").update({ is_active: active }).eq("id", id);
+  if (!error) {
+    await log(id, "toggle_app", id);
+    const { notifyAppTesters } = await import("@/lib/update-notifications");
+    await notifyAppTesters(db, id, active ? "Test resumed" : "Test paused", active ? "The test has resumed. Open your dashboard for current instructions." : "The test is paused. Check your dashboard for updates.");
+  }
   back(error ? "Could not update." : "App updated.");
 }
 
@@ -58,6 +64,7 @@ export async function testerAction(f: FormData) {
     if (error) back("Could not approve tester.");
     if (!data?.length) back("This app has reached its tester limit or the application changed.");
     await log(t.app_id, "approve", t.id);
+    await notifyTesterUpdate(db, [t.id], "Application approved", "Your application was approved. Open your dashboard to see the test details.", "status_update", false);
     await email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.");
     back("Tester approved.");
   }
@@ -98,6 +105,9 @@ export async function testerAction(f: FormData) {
   if (!error && changed) {
     await log(t.app_id, action, t.id);
     const note = action === "decline" ? `Your application was not accepted. ${str(f, "reason")} It will be deleted after 24 hours.` : action === "pay" ? `Payment sent. Transaction ID: ${str(f, "trx")}` : "";
+    const title = action === "decline" ? "Application update" : action === "pay" ? "Payment update" : "Test status update";
+    const body = note || ({ waitlist: "Your application is now waitlisted.", grace: "An extra grace day was added to your test.", complete: "Your test was marked complete.", processing: "Your payout is being reviewed.", cancel_processing: "Your payout review was cancelled." } as Record<string, string>)[action] || "Your test details were updated. Open your dashboard for details.";
+    await notifyTesterUpdate(db, [t.id], title, body, "status_update", !note);
     if (note) await email(t.email, "Orbit update", note);
   }
   back(error ? "Could not save." : changed ? "Saved." : "This tester changed before the action finished. Refresh and try again.");
@@ -114,18 +124,24 @@ export async function updateApp(f: FormData) {
   const link = str(f, "play_link");
   if (!name || !/^[a-z0-9-]+$/.test(slug) || !packageName || !Number.isInteger(days) || days < 1 || !Number.isInteger(max) || max < 1 || !Number.isInteger(reward) || reward < 0 || !Number.isInteger(grace) || grace < 0 || !Number.isInteger(misses) || misses < 1 || !Number.isInteger(retention) || retention < 1 || (link && !/^https:\/\//.test(link))) back("Check the app settings and try again.");
   const { error } = await db.from("apps").update({ name, slug, package_name: packageName, required_days: days, max_testers: max, reward_bdt: reward, grace_days: grace, miss_limit: misses, retention_days: retention, rules: str(f, "rules"), play_link: link || null, show_paid_list: !!f.get("show_paid_list") }).eq("id", id);
-  if (!error) await log(id, "update_app", slug);
+  if (!error) {
+    await log(id, "update_app", slug);
+    const { notifyAppTesters } = await import("@/lib/update-notifications");
+    await notifyAppTesters(db, id, "Test information updated", "The test settings or instructions have changed. Open your dashboard to review the latest details.");
+  }
   redirect(`/admin/manage?app=${id}&msg=${encodeURIComponent(error ? "Could not update app settings." : "App settings saved.")}`);
 }
 
 export async function review(id: string, status: "verified" | "rejected", reason: string) {
   const { db, can, log } = await access();
-  const { data: c } = await db.from("checkins").select("app_id,day_number,submission_ref,testers(email)").eq("id", id).single();
+  const { data: c } = await db.from("checkins").select("app_id,day_number,submission_ref,testers(id,email)").eq("id", id).single();
   if (!c || !can("verify_checkins", c.app_id) || !["verified", "rejected"].includes(status)) return "No permission.";
   const { data: updated, error } = await db.from("checkins").update({ status, reject_reason: status === "rejected" ? reason.slice(0, 200) : null }).eq("id", id).eq("status", "pending").select("id").maybeSingle();
   if (error) return "Could not save.";
   if (!updated) return "This check-in was already reviewed. Refresh the queue.";
   await log(c.app_id, status, id);
+  const testerId = (c.testers as unknown as { id?: string } | null)?.id;
+  if (testerId) await notifyTesterUpdate(db, [testerId], status === "verified" ? "Check-in approved" : "Check-in needs another look", status === "verified" ? `Day ${c.day_number} was approved.` : `Day ${c.day_number} was rejected. ${reason.slice(0, 200)}`, "checkin_update", status !== "rejected");
   const to = (c.testers as unknown as { email: string } | null)?.email;
   if (status === "rejected" && to) await email(to, "Orbit: check-in needs another look", `Day ${c.day_number} was rejected. ${reason.slice(0, 200)} Resend your photos through WhatsApp from your dashboard. ${c.submission_ref ? `Previous reference: ${c.submission_ref}.` : ""}`);
   return "";

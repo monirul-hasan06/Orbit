@@ -13,15 +13,18 @@ create table blacklist(id uuid primary key default gen_random_uuid(), email text
 create table admin_users(email text primary key check(email=lower(email)), is_super_admin boolean not null default false, app_ids uuid[], permissions jsonb not null default '{}', is_active boolean not null default true);
 create table activity_logs(id bigint generated always as identity primary key, admin_email text not null, app_id uuid references apps on delete set null, action text not null, target text, details jsonb, created_at timestamptz not null default now());
 create table tester_notifications(id uuid primary key default gen_random_uuid(), tester_id uuid not null references testers on delete cascade, kind text not null, reference_day int not null, title text not null, body text not null, email_sent_at timestamptz, email_claimed_at timestamptz, created_at timestamptz not null default now(), unique(tester_id,kind,reference_day));
+create table admin_notifications(id uuid primary key default gen_random_uuid(), app_id uuid references apps on delete cascade, title text not null, body text not null, created_at timestamptz not null default now());
 create table tester_preferences(user_id uuid primary key references auth.users on delete cascade, quiet_hours_enabled boolean not null default false, quiet_start time not null default '22:00', quiet_end time not null default '08:00', updated_at timestamptz not null default now());
 create table message_templates(id uuid primary key default gen_random_uuid(), app_id uuid not null references apps on delete cascade, name text not null, subject text not null, body text not null, created_at timestamptz not null default now());
 create table auth_cleanup_queue(user_id uuid primary key references auth.users on delete cascade, created_at timestamptz not null default now(), last_checked_at timestamptz);
+create index tester_notifications_tester_created_idx on tester_notifications(tester_id,created_at desc);
+create index admin_notifications_app_created_idx on admin_notifications(app_id,created_at desc);
 create unique index checkins_submission_ref_idx on checkins(submission_ref) where submission_ref is not null;
 create index auth_cleanup_queue_retry_idx on auth_cleanup_queue(last_checked_at,created_at);
 
 -- RLS on everything. No write policies: all writes go through server routes.
 do $$ declare t text; begin
-  foreach t in array array['apps','site_settings','testers','tester_notes','checkins','feedback','announcements','daily_tasks','change_log','disputes','blacklist','admin_users','activity_logs','tester_notifications','tester_preferences','message_templates','auth_cleanup_queue'] loop
+  foreach t in array array['apps','site_settings','testers','tester_notes','checkins','feedback','announcements','daily_tasks','change_log','disputes','blacklist','admin_users','activity_logs','tester_notifications','admin_notifications','tester_preferences','message_templates','auth_cleanup_queue'] loop
     execute format('alter table public.%I enable row level security', t);
   end loop;
 end $$;
@@ -75,11 +78,13 @@ end $$;
 revoke all on function public.purge_app_testers_atomic(uuid) from public, anon, authenticated;
 grant execute on function public.purge_app_testers_atomic(uuid) to service_role;
 
-create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean)
-returns table(notifications_deleted integer, disputes_deleted integer) language plpgsql security definer set search_path=public as $$
+drop function if exists public.cleanup_app_operations(uuid,timestamptz,boolean,boolean);
+create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean, p_admin_notifications boolean)
+returns table(notifications_deleted integer, disputes_deleted integer, admin_notifications_deleted integer) language plpgsql security definer set search_path=public as $$
 begin
   notifications_deleted := 0;
   disputes_deleted := 0;
+  admin_notifications_deleted := 0;
   if p_notifications then
     delete from public.tester_notifications n using public.testers t
       where n.tester_id=t.id and t.app_id=p_app_id and n.email_sent_at is not null and n.created_at < p_before;
@@ -90,7 +95,11 @@ begin
       where d.checkin_id=c.id and c.app_id=p_app_id and d.status='closed' and coalesce(d.closed_at,d.created_at) < p_before;
     get diagnostics disputes_deleted = row_count;
   end if;
+  if p_admin_notifications then
+    delete from public.admin_notifications where app_id=p_app_id and created_at < p_before;
+    get diagnostics admin_notifications_deleted = row_count;
+  end if;
   return next;
 end $$;
-revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) from public,anon,authenticated;
-grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) to service_role;
+revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean,boolean) to service_role;

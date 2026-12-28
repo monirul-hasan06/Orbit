@@ -59,11 +59,12 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
       {can("danger_zone", id) && <>
         <section className="space-y-3 rounded-xl border p-4">
           <h2 className="font-bold">{L("Database cleanup")}</h2>
-          <p className="text-sm">{L("Remove delivered notifications and closed disputes older than the selected age. Check-ins and payout history are kept.")}</p>
+          <p className="text-sm">{L("Remove delivered notifications, admin update notices, and closed disputes older than the selected age. Check-ins and payout history are kept.")}</p>
           <form action={manage} className="space-y-3">
             {hidden("cleanup_operations")}
             <label className="block">{L("Keep records newer than (days)")}<input name="retention_days" type="number" min="30" max="3650" defaultValue="90" required className="input" /></label>
             <label className="flex gap-2"><input type="checkbox" name="notifications" />{L("Delivered notifications")}</label>
+            <label className="flex gap-2"><input type="checkbox" name="admin_notifications" />{L("Admin update notices")}</label>
             <label className="flex gap-2"><input type="checkbox" name="disputes" />{L("Closed disputes")}</label>
             <label className="block">{L("Type the app slug to confirm")}<input name="slug" required autoComplete="off" className="input" placeholder={app.slug} /></label>
             <label className="flex gap-2"><input name="confirm" type="checkbox" required />{L("I understand selected old records will be permanently deleted.")}</label>

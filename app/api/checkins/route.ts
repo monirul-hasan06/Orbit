@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/update-notifications";
 import { adminClient, serverClient } from "@/lib/server";
 import { dayNumber, dhakaDate } from "@/lib/time";
 
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   if (!/^[A-F0-9]{16}$/.test(submissionRef)) return fail("Invalid check-in reference.");
 
   const db = adminClient();
-  const { data: t } = await db.from("testers").select("id,app_id,approved_at,grace_used,reward_days_total,apps(is_active)")
+  const { data: t } = await db.from("testers").select("id,app_id,full_name,approved_at,grace_used,reward_days_total,apps(is_active)")
     .eq("id", String(f.get("tester_id"))).eq("user_id", auth.user.id).eq("status", "approved").is("trashed_at", null).maybeSingle();
   if (!t?.approved_at) return fail("You are not an active tester.", 403);
   const app = t.apps as unknown as { is_active: boolean };
@@ -35,5 +36,6 @@ export async function POST(req: Request) {
     ? await db.from("checkins").update(values).eq("id", old!.id)
     : await db.from("checkins").insert({ ...values, tester_id: t.id, app_id: t.app_id, day_number: day, checkin_date: dhakaDate() });
   if (error) return fail("Could not save. Try again.", 500);
+  await notifyAdmins(db, t.app_id, "New check-in submitted", `${t.full_name} submitted day ${day} for review.`);
   return NextResponse.json({ ok: true });
 }

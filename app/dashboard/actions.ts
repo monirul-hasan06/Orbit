@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { telegram } from "@/lib/notify";
 import { adminClient, requireUser } from "@/lib/server";
+import { notifyAdmins } from "@/lib/update-notifications";
 
 const text = (f: FormData, k: string, max = 100) => String(f.get(k) ?? "").trim().slice(0, max);
 const back = (m: string): never => redirect("/dashboard?msg=" + encodeURIComponent(m));
@@ -37,7 +38,10 @@ export async function apply(f: FormData) {
     source_tag: sourceTag,
     consented_at: new Date().toISOString(),
   });
-  if (!error) await telegram("Orbit: new tester application");
+  if (!error) {
+    await telegram("Orbit: new tester application");
+    await notifyAdmins(db, app!.id, "New tester application", `${text(f, "name")} submitted an application.`);
+  }
   back(error ? (error.code === "23505" ? "You have already applied with this account or Gmail." : "Could not apply. Try again.") : "Application sent.");
 }
 
@@ -49,6 +53,7 @@ export async function sendFeedback(f: FormData) {
   if (!t || !message) back("Write a message first.");
   const type = ["bug", "crash"].includes(text(f, "type")) ? text(f, "type") : "feedback";
   const { error } = await db.from("feedback").insert({ tester_id: t!.id, app_id: t!.app_id, type, message, anonymous: !!f.get("anonymous") });
+  if (!error) await notifyAdmins(db, t!.app_id, `New ${type}`, message);
   if (!error && type !== "feedback") await telegram(`Orbit ${type} report: ${message.slice(0, 200)}`);
   back(error ? "Could not send. Try again." : "Feedback sent.");
 }
@@ -62,6 +67,10 @@ export async function updatePaymentDetails(f: FormData) {
   if (!/^01\d{9}$/.test(number) || !["bkash", "nagad"].includes(method)) back("Enter valid payout details.");
   const { data, error } = await db.from("testers").update({ payment_number: number, payment_method: method })
     .eq("id", id).eq("user_id", user.id).eq("payment_status", "unpaid").select("id").maybeSingle();
+  if (!error && data) {
+    const { data: tester } = await db.from("testers").select("app_id").eq("id", id).maybeSingle();
+    if (tester) await notifyAdmins(db, tester.app_id, "Payout details updated", "A tester updated their payout details.");
+  }
   back(error || !data ? "Payout details are locked or could not be saved." : "Payout details updated.");
 }
 
@@ -69,7 +78,7 @@ export async function requestBalancePayout(f: FormData) {
   const user = await requireUser();
   const db = adminClient();
   const id = text(f, "tester_id");
-  const { data: t, error } = await db.from("testers").select("id,status,payment_status,payout_requested_at,reward_days_total,checkins(day_number,status)")
+  const { data: t, error } = await db.from("testers").select("id,app_id,status,payment_status,payout_requested_at,reward_days_total,checkins(day_number,status)")
     .eq("id", id).eq("user_id", user.id).is("trashed_at", null).maybeSingle();
   if (error || !t || !["approved", "completed"].includes(t.status) || t.payment_status !== "unpaid") back("This payout request is not available.");
   if (t.payout_requested_at) back("Your payout has already been requested.");
@@ -77,6 +86,7 @@ export async function requestBalancePayout(f: FormData) {
   if (earned.size < t.reward_days_total) back("Complete the full task before requesting your balance.");
   const { data: updated, error: updateError } = await db.from("testers").update({ payout_requested_at: new Date().toISOString() })
     .eq("id", t.id).eq("user_id", user.id).in("status", ["approved", "completed"]).eq("payment_status", "unpaid").is("payout_requested_at", null).select("id").maybeSingle();
+  if (!updateError && updated) await notifyAdmins(db, t.app_id, "Payout requested", "A tester requested their earned balance payout.");
   back(updateError ? "Could not request payout. Try again." : updated ? "Payout requested. The admin will review it." : "Your payout request was already received.");
 }
 
@@ -94,5 +104,10 @@ export async function updatePublicPaidConsent(f: FormData) {
   const id = text(f, "tester_id");
   const { data, error } = await adminClient().from("testers").update({ public_paid_opt_in: !!f.get("public_paid_opt_in") })
     .eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+  if (!error && data) {
+    const db = adminClient();
+    const { data: tester } = await db.from("testers").select("app_id").eq("id", id).maybeSingle();
+    if (tester) await notifyAdmins(db, tester.app_id, "Tester listing preference updated", "A tester changed their public paid listing preference.");
+  }
   back(error || !data ? "Could not update public listing consent." : "Public listing preference saved.");
 }

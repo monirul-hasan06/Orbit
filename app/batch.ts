@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { adminClient, requireUser } from "@/lib/server";
 import { email } from "@/lib/notify";
 import { access } from "@/lib/guard";
+import { notifyAdmins, notifyTesterUpdate, notifyAppTesters } from "@/lib/update-notifications";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim().slice(0, 300);
 const go = (path: string, m: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(m)}`);
@@ -10,7 +11,9 @@ const go = (path: string, m: string): never => redirect(`${path}${path.includes(
 export async function withdraw(f: FormData) {
   const user = await requireUser();
   if (!f.get("sure")) go("/dashboard", "Tick the box to confirm.");
-  const { error } = await adminClient().from("testers").update({ status: "withdrawn" }).eq("id", s(f, "tester_id")).eq("user_id", user.id).in("status", ["pending", "waitlisted", "approved"]);
+  const db = adminClient();
+  const { data, error } = await db.from("testers").update({ status: "withdrawn" }).eq("id", s(f, "tester_id")).eq("user_id", user.id).in("status", ["pending", "waitlisted", "approved"]).select("app_id").maybeSingle();
+  if (!error && data) await notifyAdmins(db, data.app_id, "Tester withdrew", "A tester withdrew from the test.");
   go("/dashboard", error ? "Could not withdraw." : "You have withdrawn.");
 }
 
@@ -20,6 +23,10 @@ export async function dispute(f: FormData) {
   const { data: c } = await db.from("checkins").select("id,status,testers!inner(user_id),disputes(status)").eq("id", s(f, "checkin_id")).eq("testers.user_id", user.id).maybeSingle();
   if (!c || c.status !== "rejected" || !s(f, "message") || c.disputes.some((d) => d.status === "open")) go("/dashboard", "A request is already open or not allowed.");
   const { error } = await db.from("disputes").insert({ checkin_id: c!.id, message: s(f, "message") });
+  if (!error) {
+    const { data: checkin } = await db.from("checkins").select("app_id,day_number").eq("id", c!.id).maybeSingle();
+    if (checkin) await notifyAdmins(db, checkin.app_id, "Re-check requested", `A tester requested another review of day ${checkin.day_number}.`);
+  }
   go("/dashboard", error ? "Could not send." : "Re-check requested.");
 }
 
@@ -47,7 +54,10 @@ export async function bulkApprove(f: FormData) {
   const rows = (data ?? []) as { id: string; email: string }[];
   if (!error) {
     await log(id, "bulk_approve", String(rows.length));
-    await Promise.all(rows.map((t) => email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start.")));
+    await Promise.all(rows.flatMap((t) => [
+      email(t.email, "Orbit update", "You are approved. Open your Orbit dashboard to start."),
+      notifyTesterUpdate(db, [t.id], "Application approved", "Your application was approved. Open your dashboard to see the test details.", "status_update", false),
+    ]));
   }
   go("/admin", error ? "Could not approve." : `${rows.length} approved.`);
 }
@@ -78,6 +88,9 @@ export async function archive(f: FormData) {
   const id = s(f, "app_id");
   if (!can("manage_apps", id)) go("/admin", "No permission.");
   const { error } = await db.from("apps").update({ is_active: false, archived_at: new Date().toISOString() }).eq("id", id);
-  if (!error) await log(id, "archive", id);
+  if (!error) {
+    await log(id, "archive", id);
+    await notifyAppTesters(db, id, "Test archived", "This test was archived. Open your dashboard for the latest status.");
+  }
   go("/admin", error ? "Could not archive." : "Archived.");
 }

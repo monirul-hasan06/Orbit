@@ -20,6 +20,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { data: settings } = await db.from("site_settings").select("whatsapp_number").eq("id", 1).maybeSingle();
   const { data } = await db.from("apps").select("*,testers(*,checkins(day_number,status))").order("created_at", { ascending: false });
   const apps = (data ?? []).filter((a) => inScope(a.id));
+  const appIds = apps.map((a) => a.id);
+  const { data: updateAlerts } = appIds.length
+    ? await db.from("admin_notifications").select("id,app_id,title,body,created_at").in("app_id", appIds).order("created_at", { ascending: false }).limit(25)
+    : { data: [] };
   const Act = ({ id, action, label, field }: { id: string; action: string; label: string; field?: string }) => (
     <form action={testerAction} className="flex gap-1">
       <input type="hidden" name="tester_id" value={id} /><input type="hidden" name="action" value={action} />
@@ -37,6 +41,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <Onboarding role="admin" />
       <Link href="/admin/review" className="underline">{L("Review check-ins")}</Link>
       <Link href="/paid-testers" className="ml-4 underline">{L("Public paid testers page")}</Link>
+      {!!updateAlerts?.length && <section aria-label={L("Recent updates")} className="panel space-y-2"><h2 className="font-bold">{L("Recent updates")}</h2>{updateAlerts.map((n) => <article key={n.id} className="rounded border p-2"><b>{L(n.title)}</b><p>{L(n.body)}</p><time className="text-xs opacity-70">{new Date(n.created_at).toLocaleString(lang === "bn" ? "bn-BD" : "en-US", { timeZone: "Asia/Dhaka" })}</time></article>)}</section>}
       {msg && <p role="status" className="font-semibold">{L(msg.slice(0, 120))}</p>}
       {isSuper && <Link href="/admin/team" className="block underline">{L("Co-admins")}</Link>}
       {isSuper && <details className="panel"><summary className="font-semibold">{L("WhatsApp check-in number")}</summary><form action={saveWhatsAppNumber} className="flex flex-wrap items-end gap-2 pt-2"><label>{L("International number, digits only with country code")}<input name="whatsapp" inputMode="tel" placeholder="8801XXXXXXXXX" defaultValue={settings?.whatsapp_number ?? ""} className="input" /></label><LoadingButton className="btn" pendingText={L("Saving…")}>{L("Save WhatsApp number")}</LoadingButton></form></details>}

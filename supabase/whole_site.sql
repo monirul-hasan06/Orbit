@@ -33,6 +33,15 @@ create table if not exists public.tester_notifications(
   unique(tester_id,kind,reference_day)
 );
 alter table public.tester_notifications add column if not exists email_claimed_at timestamptz;
+create table if not exists public.admin_notifications(
+  id uuid primary key default gen_random_uuid(),
+  app_id uuid references public.apps on delete cascade,
+  title text not null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists tester_notifications_tester_created_idx on public.tester_notifications(tester_id,created_at desc);
+create index if not exists admin_notifications_app_created_idx on public.admin_notifications(app_id,created_at desc);
 create table if not exists public.tester_preferences(
   user_id uuid primary key references auth.users on delete cascade,
   quiet_hours_enabled boolean not null default false,
@@ -57,10 +66,12 @@ create index if not exists auth_cleanup_queue_retry_idx on public.auth_cleanup_q
 alter table public.disputes add column if not exists created_at timestamptz not null default now();
 alter table public.disputes add column if not exists closed_at timestamptz;
 alter table public.tester_notifications enable row level security;
+alter table public.admin_notifications enable row level security;
 alter table public.tester_preferences enable row level security;
 alter table public.message_templates enable row level security;
 alter table public.auth_cleanup_queue enable row level security;
 grant all on public.tester_notifications, public.tester_preferences, public.message_templates, public.auth_cleanup_queue to service_role;
+grant all on public.admin_notifications to service_role;
 grant select on public.tester_notifications, public.tester_preferences to authenticated;
 drop policy if exists own_notifications on public.tester_notifications;
 create policy own_notifications on public.tester_notifications for select to authenticated
@@ -107,11 +118,13 @@ end $$;
 revoke all on function public.purge_app_testers_atomic(uuid) from public,anon,authenticated;
 grant execute on function public.purge_app_testers_atomic(uuid) to service_role;
 
-create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean)
-returns table(notifications_deleted integer, disputes_deleted integer) language plpgsql security definer set search_path=public as $$
+drop function if exists public.cleanup_app_operations(uuid,timestamptz,boolean,boolean);
+create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean, p_admin_notifications boolean)
+returns table(notifications_deleted integer, disputes_deleted integer, admin_notifications_deleted integer) language plpgsql security definer set search_path=public as $$
 begin
   notifications_deleted := 0;
   disputes_deleted := 0;
+  admin_notifications_deleted := 0;
   if p_notifications then
     delete from public.tester_notifications n using public.testers t
       where n.tester_id=t.id and t.app_id=p_app_id and n.email_sent_at is not null and n.created_at < p_before;
@@ -122,10 +135,14 @@ begin
       where d.checkin_id=c.id and c.app_id=p_app_id and d.status='closed' and coalesce(d.closed_at,d.created_at) < p_before;
     get diagnostics disputes_deleted = row_count;
   end if;
+  if p_admin_notifications then
+    delete from public.admin_notifications where app_id=p_app_id and created_at < p_before;
+    get diagnostics admin_notifications_deleted = row_count;
+  end if;
   return next;
 end $$;
-revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) from public,anon,authenticated;
-grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) to service_role;
+revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean,boolean) to service_role;
 
 create index if not exists tester_notifications_unsent_idx on public.tester_notifications(created_at) where email_sent_at is null;
 create index if not exists tester_retention_idx on public.testers(app_id,status,trashed_at);

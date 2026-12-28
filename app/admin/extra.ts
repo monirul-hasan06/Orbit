@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { access } from "@/lib/guard";
 import { isPrimaryAdminEmail } from "@/lib/admin-identity";
+import { notifyAppTesters, notifyTesterUpdate } from "@/lib/update-notifications";
 
 export async function ban(f: FormData) {
   const { db, can, log } = await access();
@@ -9,7 +10,10 @@ export async function ban(f: FormData) {
   if (!t || !can("ban", t.app_id)) redirect("/admin?msg=No%20permission.");
   const listed = await db.from("blacklist").insert({ email: t.email, payment_number: t.payment_number, reason: "Banned by admin" });
   const { error } = listed.error ? listed : await db.from("testers").update({ status: "banned", banned_from_status: t.status }).eq("id", t.id);
-  if (!error) await log(t.app_id, "ban", t.id);
+  if (!error) {
+    await log(t.app_id, "ban", t.id);
+    await notifyTesterUpdate(db, [t.id], "Account status updated", "Your tester account was disabled. Contact the organiser if you need help.", "status_update");
+  }
   redirect("/admin?msg=" + (error ? "Could%20not%20ban." : "Tester%20banned."));
 }
 
@@ -21,7 +25,10 @@ export async function unban(f: FormData) {
   const status = ["pending", "waitlisted", "approved", "completed", "withdrawn"].includes(t.banned_from_status ?? "") ? t.banned_from_status : "pending";
   const { error } = await db.from("testers").update({ status, banned_from_status: null }).eq("id", id).eq("status", "banned");
   const blacklist = !error ? await db.from("blacklist").delete().eq("email", t.email).eq("payment_number", t.payment_number).eq("reason", "Banned by admin") : { error: null };
-  if (!error) await log(t.app_id, "unban", id);
+  if (!error) {
+    await log(t.app_id, "unban", id);
+    await notifyTesterUpdate(db, [id], "Account status updated", "Your tester account was restored. Open your dashboard for current details.", "status_update");
+  }
   redirect(`/admin?msg=${encodeURIComponent(error ? "Could not unban." : blacklist.error ? "Tester unbanned but blacklist entry remains." : "Tester unbanned.")}`);
 }
 
@@ -31,7 +38,10 @@ export async function restoreRemoved(f: FormData) {
   const { data: t } = await db.from("testers").select("id,app_id").eq("id", id).eq("status", "removed").maybeSingle();
   if (!t || !can("approve_testers", t.app_id)) redirect("/admin?msg=No%20permission.");
   const { error } = await db.from("testers").update({ status: "pending", removed_at: null }).eq("id", id).eq("status", "removed");
-  if (!error) await log(t.app_id, "restore_removed", id);
+  if (!error) {
+    await log(t.app_id, "restore_removed", id);
+    await notifyTesterUpdate(db, [id], "Tester status updated", "Your test application was restored to pending review.", "status_update");
+  }
   redirect(`/admin?msg=${encodeURIComponent(error ? "Could not restore tester." : "Tester restored to pending applications.")}`);
 }
 
@@ -43,7 +53,10 @@ export async function announce(f: FormData) {
   if (can("announcements", id) && title && body) {
     const { error } = await db.from("announcements").insert({ app_id: id, title, body, scheduled_day: Number(f.get("day")) || null });
     msg = error ? "Could not post." : "Announcement posted.";
-    if (!error) await log(id, "announce", title);
+    if (!error) {
+      await log(id, "announce", title);
+      await notifyAppTesters(db, id, title, body);
+    }
   }
   redirect(`/admin/manage?app=${encodeURIComponent(id)}&msg=${encodeURIComponent(msg)}`);
 }
@@ -55,7 +68,10 @@ export async function updateAnnouncement(f: FormData) {
   const title = String(f.get("title") ?? "").trim().slice(0, 100), body = String(f.get("body") ?? "").trim().slice(0, 500);
   if (!title || !body) redirect(`/admin/manage?app=${id}&msg=Enter%20a%20title%20and%20message.`);
   const { error } = await db.from("announcements").update({ title, body, scheduled_day: Number(f.get("day")) || null }).eq("id", announcementId).eq("app_id", id);
-  if (!error) await log(id, "update_announcement", announcementId);
+  if (!error) {
+    await log(id, "update_announcement", announcementId);
+    await notifyAppTesters(db, id, title, body);
+  }
   redirect(`/admin/manage?app=${id}&msg=${encodeURIComponent(error ? "Could not update announcement." : "Announcement updated.")}`);
 }
 
