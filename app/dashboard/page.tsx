@@ -8,6 +8,7 @@ import { tr } from "@/lib/lang";
 import Upload from "./Upload";
 import Onboarding from "../Onboarding";
 import LoadingButton from "../LoadingButton";
+import Balance from "./Balance";
 
 const color: Record<string, string> = { verified: "bg-green-600 text-white", excused: "bg-green-600 text-white", pending: "bg-yellow-400 text-black", rejected: "bg-red-600 text-white", missed: "bg-red-600 text-white", upcoming: "bg-slate-300 text-black dark:bg-slate-700 dark:text-white" };
 
@@ -35,6 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="wrap">
       <Onboarding role="tester" />
+      <Balance tests={(mine ?? []).map((t: any) => ({ id: t.id, status: t.status, apps: { name: t.apps.name, reward_bdt: t.apps.reward_bdt }, checkins: t.checkins }))} lang={lang} />
       {process.env.MAINTENANCE_NOTICE && <p className="font-semibold">{process.env.MAINTENANCE_NOTICE}</p>}
       <h1 className="text-2xl font-bold">{L("Your tests")}</h1>
       <a className="underline" href="/paid-testers">{L("Public paid testers")}</a>
