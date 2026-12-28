@@ -57,6 +57,19 @@ export default async function Manage({ searchParams }: { searchParams: Promise<{
       <h2 className="font-bold">{L("Feedback")}</h2>
       {app.feedback.map((x: any) => <p key={x.id}>{L(x.type === "bug" ? "Bug" : x.type === "crash" ? "Crash" : "Feedback")} {L("from")} {x.anonymous ? L("hidden name") : x.testers?.full_name}: {x.message}</p>)}
       {can("danger_zone", id) && <>
+        <section className="space-y-3 rounded-xl border p-4">
+          <h2 className="font-bold">{L("Database cleanup")}</h2>
+          <p className="text-sm">{L("Remove delivered notifications and closed disputes older than the selected age. Check-ins and payout history are kept.")}</p>
+          <form action={manage} className="space-y-3">
+            {hidden("cleanup_operations")}
+            <label className="block">{L("Keep records newer than (days)")}<input name="retention_days" type="number" min="30" max="3650" defaultValue="90" required className="input" /></label>
+            <label className="flex gap-2"><input type="checkbox" name="notifications" />{L("Delivered notifications")}</label>
+            <label className="flex gap-2"><input type="checkbox" name="disputes" />{L("Closed disputes")}</label>
+            <label className="block">{L("Type the app slug to confirm")}<input name="slug" required autoComplete="off" className="input" placeholder={app.slug} /></label>
+            <label className="flex gap-2"><input name="confirm" type="checkbox" required />{L("I understand selected old records will be permanently deleted.")}</label>
+            <LoadingButton className="btn" pendingText={L("Cleaning…")}>{L("Clean selected records")}</LoadingButton>
+          </form>
+        </section>
         <h2 className="font-bold">{L("Testers (trash keeps them 7 days)")}</h2>
         <form id={`bulk-trash-${id}`} action={bulkTrash}><input type="hidden" name="app_id" value={id} /><button className="underline">{L("Trash selected testers")}</button></form>
         {app.testers.map((t: any) => <div key={t.id} className="flex justify-between gap-2">{!t.trashed_at && <input type="checkbox" name="tester_ids" value={t.id} form={`bulk-trash-${id}`} aria-label={`${L("Select")} ${t.full_name}`} />}{<form action={manage} className="flex flex-1 justify-between gap-2">{hidden(t.trashed_at ? "restore" : "trash")}<input type="hidden" name="tester_id" value={t.id} /><span>{t.full_name} ({t.email})</span><button className="underline">{L(t.trashed_at ? "Restore" : "Delete")}</button></form>}</div>)}

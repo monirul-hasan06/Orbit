@@ -33,7 +33,7 @@ export async function resolveDispute(f: FormData) {
     const r = await db.from("checkins").update({ status: "pending", reject_reason: null }).eq("id", d!.checkin_id).eq("status", "rejected");
     if (r.error) go(`/admin/manage?app=${c!.app_id}`, "Could not reopen.");
   }
-  await db.from("disputes").update({ status: "closed" }).eq("id", d!.id);
+  await db.from("disputes").update({ status: "closed", closed_at: new Date().toISOString() }).eq("id", d!.id);
   await log(c!.app_id, reopen ? "dispute_reopen" : "dispute_close", d!.id);
   go(`/admin/manage?app=${c!.app_id}`, reopen ? "Sent back to review." : "Request closed.");
 }

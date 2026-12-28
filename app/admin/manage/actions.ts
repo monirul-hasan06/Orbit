@@ -43,6 +43,15 @@ export async function manage(f: FormData) {
         if (error) throw error;
         message = `${data?.length ?? 0} project users purged. Auth accounts without other tester records will be cleaned by the next cron run.`;
       }
+    } else if (action === "cleanup_operations") {
+      const days = Number(f.get("retention_days"));
+      const notifications = f.get("notifications") === "on", disputes = f.get("disputes") === "on";
+      if (f.get("confirm") !== "on" || (!notifications && !disputes) || !Number.isInteger(days) || days < 30 || days > 3650) back("Select cleanup records, confirm, and choose a retention age of 30 to 3650 days.");
+      const before = new Date(Date.now() - days * 86400000).toISOString();
+      const { data, error } = await db.rpc("cleanup_app_operations", { p_app_id: id, p_before: before, p_notifications: notifications, p_disputes: disputes });
+      if (error) throw error;
+      const result = data?.[0] ?? { notifications_deleted: 0, disputes_deleted: 0 };
+      message = `Removed ${result.notifications_deleted} delivered notification(s) and ${result.disputes_deleted} closed dispute(s) older than ${days} days.`;
     } else message = "Unknown action.";
     await log(id, action, message);
   } catch { message = "Some items could not be deleted. Run it again."; }

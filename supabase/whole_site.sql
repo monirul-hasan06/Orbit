@@ -54,6 +54,8 @@ create table if not exists public.auth_cleanup_queue(
 );
 alter table public.auth_cleanup_queue add column if not exists last_checked_at timestamptz;
 create index if not exists auth_cleanup_queue_retry_idx on public.auth_cleanup_queue(last_checked_at,created_at);
+alter table public.disputes add column if not exists created_at timestamptz not null default now();
+alter table public.disputes add column if not exists closed_at timestamptz;
 alter table public.tester_notifications enable row level security;
 alter table public.tester_preferences enable row level security;
 alter table public.message_templates enable row level security;
@@ -104,6 +106,26 @@ begin
 end $$;
 revoke all on function public.purge_app_testers_atomic(uuid) from public,anon,authenticated;
 grant execute on function public.purge_app_testers_atomic(uuid) to service_role;
+
+create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean)
+returns table(notifications_deleted integer, disputes_deleted integer) language plpgsql security definer set search_path=public as $$
+begin
+  notifications_deleted := 0;
+  disputes_deleted := 0;
+  if p_notifications then
+    delete from public.tester_notifications n using public.testers t
+      where n.tester_id=t.id and t.app_id=p_app_id and n.email_sent_at is not null and n.created_at < p_before;
+    get diagnostics notifications_deleted = row_count;
+  end if;
+  if p_disputes then
+    delete from public.disputes d using public.checkins c
+      where d.checkin_id=c.id and c.app_id=p_app_id and d.status='closed' and coalesce(d.closed_at,d.created_at) < p_before;
+    get diagnostics disputes_deleted = row_count;
+  end if;
+  return next;
+end $$;
+revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) to service_role;
 
 create index if not exists tester_notifications_unsent_idx on public.tester_notifications(created_at) where email_sent_at is null;
 create index if not exists tester_retention_idx on public.testers(app_id,status,trashed_at);

@@ -8,7 +8,7 @@ create table feedback(id uuid primary key default gen_random_uuid(), tester_id u
 create table announcements(id uuid primary key default gen_random_uuid(), app_id uuid not null references apps on delete cascade, title text not null, body text not null, scheduled_day int, is_active boolean not null default true);
 create table daily_tasks(app_id uuid references apps on delete cascade, day_number int, instruction text not null, question text, answer text, primary key(app_id,day_number));
 create table change_log(id uuid primary key default gen_random_uuid(), app_id uuid not null references apps on delete cascade, version text, change text not null, feedback_id uuid references feedback on delete set null, created_at timestamptz not null default now());
-create table disputes(id uuid primary key default gen_random_uuid(), checkin_id uuid not null references checkins on delete cascade, message text not null, status text not null default 'open');
+create table disputes(id uuid primary key default gen_random_uuid(), checkin_id uuid not null references checkins on delete cascade, message text not null, status text not null default 'open', created_at timestamptz not null default now(), closed_at timestamptz);
 create table blacklist(id uuid primary key default gen_random_uuid(), email text, payment_number text, reason text, created_at timestamptz not null default now());
 create table admin_users(email text primary key check(email=lower(email)), is_super_admin boolean not null default false, app_ids uuid[], permissions jsonb not null default '{}', is_active boolean not null default true);
 create table activity_logs(id bigint generated always as identity primary key, admin_email text not null, app_id uuid references apps on delete set null, action text not null, target text, details jsonb, created_at timestamptz not null default now());
@@ -74,3 +74,23 @@ begin
 end $$;
 revoke all on function public.purge_app_testers_atomic(uuid) from public, anon, authenticated;
 grant execute on function public.purge_app_testers_atomic(uuid) to service_role;
+
+create or replace function public.cleanup_app_operations(p_app_id uuid, p_before timestamptz, p_notifications boolean, p_disputes boolean)
+returns table(notifications_deleted integer, disputes_deleted integer) language plpgsql security definer set search_path=public as $$
+begin
+  notifications_deleted := 0;
+  disputes_deleted := 0;
+  if p_notifications then
+    delete from public.tester_notifications n using public.testers t
+      where n.tester_id=t.id and t.app_id=p_app_id and n.email_sent_at is not null and n.created_at < p_before;
+    get diagnostics notifications_deleted = row_count;
+  end if;
+  if p_disputes then
+    delete from public.disputes d using public.checkins c
+      where d.checkin_id=c.id and c.app_id=p_app_id and d.status='closed' and coalesce(d.closed_at,d.created_at) < p_before;
+    get diagnostics disputes_deleted = row_count;
+  end if;
+  return next;
+end $$;
+revoke all on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) from public,anon,authenticated;
+grant execute on function public.cleanup_app_operations(uuid,timestamptz,boolean,boolean) to service_role;
