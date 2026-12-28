@@ -1,1 +1,1 @@
-module.exports={content:["./app/**/*.tsx"],theme:{extend:{}}}
+module.exports={darkMode:"class",content:["./app/**/*.tsx"],theme:{extend:{}}}

@@ -2,12 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light dark; }
+:root { color-scheme: light; }
+html.dark { color-scheme: dark; }
+html.light { color-scheme: light; }
 body {
   @apply min-h-screen text-slate-900 dark:text-slate-100;
   background: radial-gradient(ellipse at 15% 0%, rgba(20, 184, 166, .10), transparent 42%), #f8fafc;
 }
-@media (prefers-color-scheme: dark) { body { background: radial-gradient(ellipse at 15% 0%, rgba(20, 184, 166, .10), transparent 42%), #020617; } }
+html.dark body { background: radial-gradient(ellipse at 15% 0%, rgba(20, 184, 166, .10), transparent 42%), #020617; }
 @layer components {
   .wrap { @apply mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6 lg:px-8; }
   .panel { @apply rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90 sm:p-6; }
